@@ -21,3 +21,6 @@ logs/
 *.sql.gz
 HANDOFF.md
 CLAUDE.md
+
+# hasil typecheck
+*.tsbuildinfo
