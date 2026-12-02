@@ -1,0 +1,23 @@
+node_modules
+.next
+out
+.env
+*.db
+*.db-journal
+.superpowers
+backups/
+public/uploads/*
+!public/uploads/.gitkeep
+.pgdata/
+storage/
+
+# Data asli & berkas internal TIDAK PERNAH masuk repo publik
+data-awal/
+.env.*
+!.env.example
+logs/
+*.xlsx
+*.dump
+*.sql.gz
+HANDOFF.md
+CLAUDE.md

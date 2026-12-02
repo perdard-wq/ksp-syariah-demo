@@ -1,0 +1,508 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// CATATAN: Semua nominal rupiah disimpan sebagai Int (PostgreSQL INTEGER, maks Rp 2.147.483.647
+// per baris). Cukup untuk koperasi unit kerja; jika satu transaksi bisa melebihi Rp 2,1 M,
+// ubah kolom nominal menjadi BigInt.
+
+model BusinessUnit {
+  id               String            @id @default(cuid())
+  code             String            @unique
+  name             String
+  description      String?
+  isActive         Boolean           @default(true)
+  createdAt        DateTime          @default(now())
+  loans            Loan[]
+  cashTransactions CashTransaction[]
+  journalEntries   JournalEntry[]
+}
+
+model Member {
+  id             String                 @id @default(cuid())
+  memberNumber   String                 @unique
+  employeeId     String                 @unique
+  fullName       String
+  department     String
+  phone          String?
+  joinDate       DateTime               @default(now())
+  status         String                 @default("ACTIVE") // ACTIVE | LEAVE | INACTIVE
+  employmentType String                 @default("ASN") // ASN | OUTSOURCING
+  positionCode   String?                // jabatan -> menentukan nominal simpanan wajib
+  contractEndDate DateTime?             // wajib untuk OUTSOURCING; tenor pinjaman tidak boleh melewati tanggal ini
+  monthlyVoluntarySaving Int            @default(0) // simpanan sukarela rutin yang dipotong dari gaji
+  payrollGroup   String?                // kanal pembayaran gaji/TUKIN: BSI | BRI | MANDIRI | OUTSOURCING | TRANSFER
+  exitDate       DateTime?
+  exitReason     String?                // PINDAH | PENSIUN | LAINNYA
+  position       PositionGrade?         @relation(fields: [positionCode], references: [code])
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+  user           User?
+  savingAccounts SavingAccount[]
+  loans          Loan[]
+  payrollItems   PayrollDeductionItem[]
+  journalLines   JournalLine[]
+  shuShares      ShuMemberShare[]
+  voluntaryRequests VoluntarySavingRequest[]
+}
+
+// Formulir pernyataan & persetujuan potongan simpanan sukarela, ditandatangani anggota (tanda tangan digital).
+model VoluntarySavingRequest {
+  id                String    @id @default(cuid())
+  docNumber         String    @unique // SS-YYYYMM-XXXX
+  memberId          String
+  requestType       String    // SET (ubah/mulai) | STOP (hentikan)
+  monthlyAmount     Int       // nominal baru per bulan (0 untuk STOP)
+  previousAmount    Int
+  effectivePeriod   String    // YYYY-MM mulai berlaku
+  statementText     String    // teks pernyataan yang disetujui anggota (dibekukan)
+  memberSignature   String    // PNG data URL
+  signedAt          DateTime
+  submittedById     String?   // user yang menginput (anggota sendiri atau petugas)
+  contentHash       String    // SHA-256 isi dokumen + tanda tangan, untuk cek keaslian cetakan
+  status            String    @default("DIAJUKAN") // DIAJUKAN | DISETUJUI | DITOLAK
+  reviewedById      String?
+  reviewerName      String?
+  reviewerSignature String?
+  reviewedAt        DateTime?
+  reviewNote        String?
+  appliedAt         DateTime? // saat nominal diterapkan ke Member.monthlyVoluntarySaving (bulan mulai sudah tiba)
+  member            Member    @relation(fields: [memberId], references: [id])
+
+  @@index([memberId, status])
+}
+
+// Bukti dokumentasi approval / kegiatan / aktivitas pengurus
+model ActivityDocument {
+  id           String         @id @default(cuid())
+  category     String         // APPROVAL | PENCAIRAN | RAPAT | KEGIATAN | VERIFIKASI | LAINNYA
+  title        String
+  activityDate DateTime
+  description  String?
+  relatedRef   String?        // mis. nomor pinjaman / nomor surat
+  cashTransactionId String?   // bukti transaksi Buku Kas (nota/kuitansi)
+  uploadedById String
+  uploaderName String
+  uploaderRole String
+  createdAt    DateTime       @default(now())
+  files        ActivityFile[]
+
+  @@index([activityDate])
+}
+
+model ActivityFile {
+  id           String           @id @default(cuid())
+  documentId   String
+  originalName String
+  storedName   String
+  mimeType     String
+  size         Int
+  sha256       String
+  document     ActivityDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+}
+
+// Daftar jabatan & nominal simpanan wajib bulanan (diatur Pengurus di menu Pengaturan)
+model PositionGrade {
+  code            String   @id
+  name            String
+  mandatorySaving Int
+  sortOrder       Int      @default(0)
+  isActive        Boolean  @default(true)
+  members         Member[]
+}
+
+model User {
+  id            String         @id @default(cuid())
+  username      String         @unique
+  fullName      String
+  passwordHash  String
+  passwordChangedAt DateTime?
+  mustChangePassword Boolean     @default(false) // wajib ganti password sebelum boleh memakai aplikasi
+  sessionVersion Int            @default(0)     // dinaikkan saat ganti/reset password atau nonaktif → semua sesi lama batal
+  failedLoginCount Int          @default(0)
+  lockedUntil   DateTime?
+  lastLoginAt   DateTime?
+  isActive      Boolean        @default(true)
+  memberId      String?        @unique
+  member        Member?        @relation(fields: [memberId], references: [id])
+  roles         UserRole[]
+  notifications Notification[]
+  auditLogs     AuditLog[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+}
+
+model UserRole {
+  id     String @id @default(cuid())
+  userId String
+  role   String // ANGGOTA | SEKRETARIS | VERIFIKATUR | KETUA | WAKIL_KETUA | BENDAHARA | PENGAWAS | ADMIN
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, role])
+}
+
+// Rekening kas/bank koperasi: satu baris per akun COA 11xx (1101 = rekening utama)
+model CashAccount {
+  code            String               @id // kode akun COA
+  label           String
+  kind            String               // TUNAI | BANK
+  bankName        String?
+  accountNumber   String?
+  isSyariah       Boolean              @default(true) // bank konvensional: bunga = dana non-halal (Dana Kebajikan)
+  isDefault       Boolean              @default(false)
+  isActive        Boolean              @default(true)
+  createdAt       DateTime             @default(now())
+  reconciliations BankReconciliation[]
+}
+
+// Rekonsiliasi bank bulanan: saldo rekening koran vs saldo buku
+model BankReconciliation {
+  id               String      @id @default(cuid())
+  cashAccountCode  String
+  period           String      // YYYY-MM
+  statementBalance Int
+  ledgerBalance    Int
+  difference       Int
+  note             String?
+  recordedById     String
+  createdAt        DateTime    @default(now())
+  cashAccount      CashAccount @relation(fields: [cashAccountCode], references: [code])
+
+  @@unique([cashAccountCode, period])
+}
+
+// Aset tetap (model biaya) & penyusutan garis lurus bulanan
+model FixedAsset {
+  id                String                   @id @default(cuid())
+  name              String
+  acquiredAt        DateTime
+  cost              Int
+  residualValue     Int                      @default(0)
+  usefulLifeMonths  Int
+  cashTransactionId String?                  @unique
+  status            String                   @default("AKTIF") // AKTIF | DIBATALKAN
+  createdAt         DateTime                 @default(now())
+  depreciations     FixedAssetDepreciation[]
+}
+
+model FixedAssetDepreciation {
+  id             String     @id @default(cuid())
+  assetId        String
+  period         String     // YYYY-MM
+  amount         Int
+  journalEntryId String?
+  createdAt      DateTime   @default(now())
+  asset          FixedAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@unique([assetId, period])
+}
+
+// Kunci periode (tutup buku bulanan): jurnal bertanggal ≤ akhir bulan terkunci ditolak
+model BookLock {
+  period     String   @id // YYYY-MM
+  lockedById String
+  lockedAt   DateTime @default(now())
+  note       String?
+}
+
+model CooperativeSetting {
+  key         String   @id
+  value       String
+  label       String
+  description String
+  category    String   // UMUM | PINJAMAN_TUNAI | PINJAMAN_BARANG | SIMPANAN | PAYROLL | SHU
+  valueType   String   // NUMBER | PERCENT | BOOLEAN | TEXT
+  updatedAt   DateTime @updatedAt
+}
+
+model SavingAccount {
+  id           String              @id @default(cuid())
+  memberId     String
+  type         String              // POKOK | WAJIB | SUKARELA
+  balance      Int                 @default(0)
+  member       Member              @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  transactions SavingTransaction[]
+  updatedAt    DateTime            @updatedAt
+
+  @@unique([memberId, type])
+}
+
+model SavingTransaction {
+  id              String        @id @default(cuid())
+  savingAccountId String
+  direction       String        // DEPOSIT | WITHDRAW | OPENING_BALANCE
+  amount          Int
+  description     String
+  referenceNo     String?
+  recordedById    String?
+  occurredAt      DateTime      @default(now())
+  reversalOfId    String?       @unique // transaksi ini adalah jurnal balik (koreksi) atas transaksi lain
+  reversedAt      DateTime?     // transaksi ini sudah dikoreksi (dibatalkan dengan jurnal balik)
+  reversalReason  String?
+  savingAccount   SavingAccount @relation(fields: [savingAccountId], references: [id], onDelete: Cascade)
+}
+
+model Loan {
+  id                      String            @id @default(cuid())
+  loanNumber              String            @unique
+  businessUnitId          String
+  memberId                String
+  type                    String            // CASH | GOODS
+  isMigrated              Boolean           @default(false)
+  principalAmount         Int               // Pokok kewajiban (Tunai: nominal pinjaman; Barang: harga jual - DP)
+  retainedProfitPercent   Float             @default(0) // LEGACY (skema lama laba ditahan 3201)
+  retainedProfitAmount    Int               @default(0) // LEGACY
+  adminFeePercent         Float             @default(0) // Pribadi 2%, Barang 5% (dari Pengaturan)
+  adminFeeAmount          Int               @default(0)
+  adminFeePaidAt          DateTime?         // Pribadi: saat cair; Barang: saat payroll bulan pertama
+  renewsLoanId            String?           // pembaruan: pinjaman lama yang dilunasi oleh pinjaman ini
+  payoffAmount            Int               @default(0) // sisa pinjaman lama yang dilunasi saat cair
+  renewedBy               Loan[]            @relation("LoanRenewal")
+  renews                  Loan?             @relation("LoanRenewal", fields: [renewsLoanId], references: [id])
+  disbursedAmount         Int               @default(0) // Tunai: nominal - laba ditahan; Barang: harga beli - DP
+  goodsName               String?
+  productUrl              String?           // Tautan barang di toko online/marketplace (permintaan anggota)
+  goodsPrice              Int               @default(0)
+  supplierName            String?
+  purchaseReceiptNo       String?
+  marginPercent           Float             @default(0)
+  marginAmount            Int               @default(0)
+  deferredMarginRemaining Int               @default(0)
+  downPayment             Int               @default(0)
+  tenorMonths             Int
+  remainingPrincipal      Int               @default(0)
+  status                  String            @default("DIAJUKAN") // DIAJUKAN | TERVERIFIKASI | DISETUJUI | DICAIRKAN | LUNAS | DITOLAK
+  notes                   String?
+  rejectionReason         String?
+  transferRef             String?
+  payoffRequestedAt       DateTime?         // anggota mengajukan pelunasan dipercepat dari portal
+  payoffRequestNote       String?
+  paidOffAt               DateTime?         // tanggal pelunasan dipercepat dicatat Bendahara
+  paidOffRef              String?           // cara bayar + no. bukti transfer/kuitansi pelunasan
+  verificationNote        String?           // pengesahan Subkoordinator Keuangan/Bendahara KANTOR: sisa penghasilan mencukupi (SOP Pasal 3.9 & 5.4)
+  writtenOffAt            DateTime?         // dihapusbukukan (kolektibilitas macet), dibebankan ke penyisihan
+  writtenOffAmount        Int               @default(0)
+  appliedAt               DateTime          @default(now())
+  verifiedById            String?
+  verifiedAt              DateTime?
+  approvedById            String?
+  approvedAt              DateTime?
+  disbursedById           String?
+  disbursedAt             DateTime?
+  businessUnit            BusinessUnit      @relation(fields: [businessUnitId], references: [id])
+  member                  Member            @relation(fields: [memberId], references: [id])
+  installments            LoanInstallment[]
+  journalLines            JournalLine[]
+}
+
+model LoanInstallment {
+  id               String   @id @default(cuid())
+  loanId           String
+  installmentNo    Int
+  dueDate          DateTime
+  principalPortion Int
+  marginPortion    Int      @default(0)
+  amount           Int
+  paidAmount       Int      @default(0)
+  status           String   @default("PENDING") // PENDING | PAID | PARTIAL | CANCELLED
+  paidAt           DateTime?
+  payrollBatchId   String?
+  reminderSentAt   DateTime? // diisi oleh /api/cron/due-reminders agar notifikasi H-3 tidak terkirim dobel
+  loan             Loan     @relation(fields: [loanId], references: [id], onDelete: Cascade)
+
+  @@unique([loanId, installmentNo])
+  @@index([status, dueDate])
+}
+
+model PayrollBatch {
+  id          String                 @id @default(cuid())
+  period      String                 @unique // YYYY-MM
+  cutoffDay   Int
+  status      String                 @default("DRAFT") // DRAFT | POSTED
+  totalAmount Int                    @default(0)
+  postedById  String?
+  postedAt    DateTime?
+  needsRecalc Boolean                @default(false) // ada pelunasan/bayar langsung setelah rekap dibuat
+  recalcNote  String?
+  createdAt   DateTime               @default(now())
+  items       PayrollDeductionItem[]
+}
+
+model PayrollDeductionItem {
+  id                    String       @id @default(cuid())
+  batchId               String
+  memberId              String
+  mandatorySavingAmount Int          @default(0)
+  voluntarySavingAmount Int          @default(0)
+  cashLoanAmount        Int          @default(0)
+  goodsLoanAmount       Int          @default(0)
+  adminFeeAmount        Int          @default(0) // admin 5% pinjaman barang (bulan pertama)
+  totalAmount           Int          @default(0)
+  actualDeductedAmount  Int          @default(0)
+  status                String       @default("INCLUDED") // INCLUDED | PARTIAL | SKIPPED
+  note                  String?
+  batch                 PayrollBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  member                Member       @relation(fields: [memberId], references: [id])
+
+  @@unique([batchId, memberId])
+}
+
+model CashTransaction {
+  id             String       @id @default(cuid())
+  businessUnitId String
+  direction      String       // IN | OUT
+  category       String       // SALDO_AWAL | OPERASIONAL | ADMIN_BANK | PENDAPATAN_LAIN | BEBAN_LAIN | DANA_SOSIAL_MASUK | DANA_SOSIAL_KELUAR
+  accountCode    String       // Referensi kode akun lawan (selain Kas/Bank)
+  amount         Int
+  description    String
+  referenceNo    String?      // no. bukti / kuitansi / nota
+  cashAccountCode String      @default("1101") // rekening kas/bank yang dipakai (akun COA 11xx)
+  recordedById   String?
+  occurredAt     DateTime     @default(now())
+  reversalOfId   String?      @unique // transaksi ini adalah jurnal balik (koreksi) atas transaksi lain
+  reversedAt     DateTime?    // transaksi ini sudah dikoreksi
+  reversalReason String?
+  businessUnit   BusinessUnit @relation(fields: [businessUnitId], references: [id])
+}
+
+model Account {
+  id            String        @id @default(cuid())
+  code          String        @unique
+  name          String
+  category      String        // ASSET | LIABILITY | EQUITY | REVENUE | EXPENSE
+  normalBalance String        // DEBIT | CREDIT
+  journalLines  JournalLine[]
+}
+
+model JournalEntry {
+  id             String        @id @default(cuid())
+  entryNumber    String        @unique
+  businessUnitId String
+  date           DateTime      @default(now())
+  description    String
+  referenceType  String        // LOAN_DISBURSE | INSTALLMENT_PAY | PAYROLL_POST | SAVING_TX | CASH_TX | OPENING_BALANCE | SHU_CLOSING
+  referenceId    String?
+  createdById    String?
+  businessUnit   BusinessUnit  @relation(fields: [businessUnitId], references: [id])
+  lines          JournalLine[]
+
+  @@index([date])
+}
+
+model JournalLine {
+  id             String       @id @default(cuid())
+  journalEntryId String
+  accountId      String
+  debit          Int          @default(0)
+  credit         Int          @default(0)
+  memberId       String?
+  loanId         String?
+  journalEntry   JournalEntry @relation(fields: [journalEntryId], references: [id], onDelete: Cascade)
+  account        Account      @relation(fields: [accountId], references: [id])
+  member         Member?      @relation(fields: [memberId], references: [id])
+  loan           Loan?        @relation(fields: [loanId], references: [id])
+
+  @@index([accountId])
+  @@index([journalEntryId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  userId      String?
+  role        String
+  action      String
+  entityType  String
+  entityId    String?
+  detailsJson String?
+  createdAt   DateTime @default(now())
+  user        User?    @relation(fields: [userId], references: [id])
+}
+
+// Pinjaman Kantor: dana koperasi dipinjam unit kerja/kantor untuk keperluan dinas.
+// Tanpa biaya admin, tidak lewat potongan gaji; dibayar bebas (nominal sukarela) sampai lunas,
+// paling lambat dueDate (tenor maks 12 bulan, parameter maxOfficeTenorMonths).
+model OfficeLoan {
+  id              String              @id @default(cuid())
+  loanNumber      String              @unique
+  officeUnit      String              // nama unit / satker peminjam
+  purpose         String              // keperluan
+  responsibleName String              // penanggung jawab (nama & jabatan)
+  responsiblePhone String?
+  principalAmount Int
+  remainingAmount Int
+  tenorMonths     Int
+  dueDate         DateTime?           // diisi saat pencairan
+  status          String              @default("DIAJUKAN") // DIAJUKAN | DISETUJUI | DICAIRKAN | LUNAS | DITOLAK
+  notes           String?
+  rejectionReason String?
+  transferRef     String?
+  appliedAt       DateTime            @default(now())
+  appliedById     String?
+  approvedById    String?
+  approvedAt      DateTime?
+  disbursedById   String?
+  disbursedAt     DateTime?
+  settledAt       DateTime?
+  reminderSentAt  DateTime?
+  payments        OfficeLoanPayment[]
+}
+
+model OfficeLoanPayment {
+  id           String     @id @default(cuid())
+  officeLoanId String
+  amount       Int
+  paidAt       DateTime
+  note         String?
+  recordedById String?
+  officeLoan   OfficeLoan @relation(fields: [officeLoanId], references: [id], onDelete: Cascade)
+}
+
+// Penetapan SHU tahunan (setelah RAT). Satu baris per tahun buku.
+model ShuDistribution {
+  id              String           @id @default(cuid())
+  year            Int              @unique
+  totalRevenue    Int
+  totalExpense    Int
+  netShu          Int
+  allocationsJson String           // [{ key, label, percent, amount, accountCode }]
+  journalEntryId  String?
+  finalizedById   String?
+  finalizedAt     DateTime         @default(now())
+  ratDecisionNo   String?          // nomor keputusan Rapat Anggota Tahunan yang menetapkan SHU
+  ratDecisionDate DateTime?
+  shares          ShuMemberShare[]
+}
+
+model ShuMemberShare {
+  id                  String          @id @default(cuid())
+  distributionId      String
+  memberId            String
+  savingBase          Int             // dasar jasa simpanan (saldo simpanan akhir tahun)
+  financingBase       Int             // dasar jasa pinjaman (margin + laba ditahan yang dibayar anggota)
+  savingServiceShare  Int
+  loanServiceShare    Int
+  totalShare          Int
+  paidAt              DateTime?       // SHU anggota sudah dibayarkan
+  paidMethod          String?         // SUKARELA (dikreditkan ke simpanan sukarela) | KAS (tunai/transfer)
+  distribution        ShuDistribution @relation(fields: [distributionId], references: [id], onDelete: Cascade)
+  member              Member          @relation(fields: [memberId], references: [id])
+
+  @@unique([distributionId, memberId])
+}

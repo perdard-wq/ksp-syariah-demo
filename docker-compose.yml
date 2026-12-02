@@ -1,0 +1,40 @@
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ksp_syariah
+      POSTGRES_USER: ksp
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ganti-password-db-ini}
+      TZ: Asia/Jakarta
+    ports:
+      - "127.0.0.1:5432:5432" # hanya dari mesin ini; hapus baris ini bila tidak perlu akses langsung
+    volumes:
+      - ksp_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ksp -d ksp_syariah"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgresql://ksp:${POSTGRES_PASSWORD:-ganti-password-db-ini}@db:5432/ksp_syariah?schema=public
+      SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET wajib diisi (min 32 karakter)}
+      CRON_SECRET: ${CRON_SECRET:?CRON_SECRET wajib diisi}
+      TZ: Asia/Jakarta
+    volumes:
+      - ksp_uploads:/app/public/uploads
+      - ksp_storage:/app/storage # lampiran dokumentasi kegiatan (privat)
+
+volumes:
+  ksp_pgdata:
+  ksp_uploads:
+  ksp_storage:
