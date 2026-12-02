@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 // Tombol akun demo HANYA tampil bila NEXT_PUBLIC_DEMO_MODE=1 (database demo/uji). Jangan aktifkan di server produksi.
@@ -22,6 +22,14 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [coopName, setCoopName] = useState("KSP Syariah");
+
+  useEffect(() => {
+    fetch("/api/public-info")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d?.coopName && setCoopName(d.coopName))
+      .catch(() => {});
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -58,7 +66,7 @@ export default function LoginPage() {
             KS
           </div>
           <div>
-            <h1 className="font-bold text-lg">KSP Syariah Unit Kerja</h1>
+            <h1 className="font-bold text-lg">{coopName}</h1>
             <p className="text-xs" style={{ color: "var(--muted)" }}>
               Sistem Penatausahaan, Pembiayaan &amp; Payroll Koperasi
             </p>

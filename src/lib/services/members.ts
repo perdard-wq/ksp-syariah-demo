@@ -81,6 +81,7 @@ export async function createMember(
         username: p.username.trim(),
         fullName: member.fullName,
         passwordHash: p.passwordHash,
+        mustChangePassword: true, // password awal dari pengurus wajib diganti anggota saat login pertama
         memberId: member.id,
         roles: { create: roles.map((role) => ({ role })) },
       },

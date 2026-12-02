@@ -1,10 +1,10 @@
 import { Prisma, PrismaClient } from "@prisma/client";
 import { COA_CODES, postJournalEntry, type JournalLineInput } from "../accounting";
 import { logAudit } from "../audit";
-import type { SessionUser } from "../roles";
+import { hasAnyRole, type SessionUser } from "../roles";
 import { getSettingNumber, SHU_ALLOCATION_KEYS } from "../settings";
 import { resolveCashAccount } from "./cashAccounts";
-import { badRequest } from "./errors";
+import { badRequest, forbidden } from "./errors";
 import { getKspUnit } from "./ledger";
 
 type Db = Prisma.TransactionClient | PrismaClient;
@@ -74,7 +74,7 @@ export async function computeShu(db: Db, year: number): Promise<ShuReport> {
   // 1. SHU bersih = pendapatan (4xxx) - beban (5xxx), jurnal penutup SHU dikecualikan
   const lines = await db.journalLine.findMany({
     where: {
-      journalEntry: { date: { gte: start, lte: end }, referenceType: { not: "SHU_CLOSING" } },
+      journalEntry: { date: { gte: start, lte: end }, referenceType: { notIn: ["SHU_CLOSING", "SHU_CLOSING_REVERSAL"] } },
       account: { category: { in: ["REVENUE", "EXPENSE"] } },
     },
     include: { account: true },
@@ -226,6 +226,7 @@ export async function finalizeShu(
   const now = p.now ?? new Date();
   if (now <= end) throw badRequest(`SHU ${p.year} baru dapat ditetapkan setelah tutup buku 31 Desember ${p.year}`);
   if (await tx.shuDistribution.findUnique({ where: { year: p.year } })) throw badRequest(`SHU ${p.year} sudah ditetapkan`);
+  if (await tx.shuArrearBatch.findUnique({ where: { year: p.year } })) throw badRequest(`SHU ${p.year} sudah dicatat sebagai SHU tertunda (hasil RAT); tidak dapat ditetapkan dua kali`);
   // Pembagian SHU hanya sah berdasarkan keputusan Rapat Anggota, bukan persentase kebiasaan
   const ratDecisionNo = p.ratDecisionNo.trim();
   if (ratDecisionNo.length < 3) throw badRequest("Nomor keputusan Rapat Anggota (RAT) wajib diisi");
@@ -372,4 +373,44 @@ export async function payShu(
     details: { year: p.year, method: p.method, members: shares.length, total, referenceNo: ref },
   });
   return { count: shares.length, total, skippedInactive };
+}
+
+/**
+ * Pembatalan penetapan SHU (mis. RAT mengubah keputusan atau ada salah input sebelum dibayarkan).
+ * Hanya Ketua, alasan wajib; ditolak bila ada SHU anggota yang sudah dibayarkan.
+ * Jurnal penutup dibalik pada TANGGAL ASLINYA sehingga angka tahun buku kembali seperti sebelum penetapan.
+ */
+export async function cancelShu(tx: Prisma.TransactionClient, p: { actor: SessionUser; year: number; reason: string }) {
+  if (!hasAnyRole(p.actor, ["KETUA"])) throw forbidden("Pembatalan penetapan SHU hanya oleh Ketua");
+  const reason = p.reason.trim();
+  if (reason.length < 10) throw badRequest("Alasan pembatalan wajib diisi (min. 10 karakter), mis. nomor keputusan RAT perubahan");
+  const dist = await tx.shuDistribution.findUnique({ where: { year: p.year }, include: { shares: true } });
+  if (!dist) throw badRequest(`SHU ${p.year} belum ditetapkan`);
+  const paid = dist.shares.filter((s) => s.paidAt).length;
+  if (paid > 0) throw badRequest(`${paid} anggota sudah menerima pembayaran SHU ${p.year}; penetapan tidak dapat dibatalkan dari aplikasi`);
+
+  const je = dist.journalEntryId
+    ? await tx.journalEntry.findUnique({ where: { id: dist.journalEntryId }, include: { lines: { include: { account: true } } } })
+    : null;
+  if (je) {
+    await postJournalEntry(tx, {
+      businessUnitId: je.businessUnitId,
+      date: je.date,
+      description: `Pembatalan penetapan SHU ${p.year}: ${reason} [membalik ${je.entryNumber}]`,
+      referenceType: "SHU_CLOSING_REVERSAL",
+      referenceId: dist.id,
+      createdById: p.actor.id,
+      lines: je.lines.map((l) => ({ accountCode: l.account.code, debit: l.credit, credit: l.debit, memberId: l.memberId ?? undefined })),
+    });
+  }
+  await logAudit(tx, {
+    userId: p.actor.id,
+    role: p.actor.roles.join(","),
+    action: "CANCEL_SHU",
+    entityType: "ShuDistribution",
+    entityId: dist.id,
+    details: { year: p.year, reason, netShu: dist.netShu, ratDecisionNo: dist.ratDecisionNo, members: dist.shares.length, journal: je?.entryNumber },
+  });
+  await tx.shuDistribution.delete({ where: { id: dist.id } });
+  return { year: p.year, reversedJournal: je?.entryNumber ?? null };
 }

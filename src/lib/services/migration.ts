@@ -11,7 +11,8 @@ import { getKspUnit } from "./ledger";
 type Tx = Prisma.TransactionClient;
 
 export const migrationItemSchema = z.object({
-  memberNumber: z.string().trim().min(1, "No Anggota wajib diisi"),
+  // NIP = kunci pencocokan. No. anggota opsional: anggota lama tetap memakai nomornya, anggota baru dibuat otomatis bila kosong.
+  memberNumber: z.preprocess((v) => (v === undefined || v === null ? "" : String(v)), z.string().trim()).default(""),
   employeeId: z.string().trim().min(1, "NIP wajib diisi"),
   fullName: z.string().trim().min(2, "Nama minimal 2 huruf"),
   department: z.string().trim().min(1).default("Umum"),
@@ -46,10 +47,9 @@ export async function importOpeningBalances(
   // Validasi duplikat di dalam file
   const seen = new Set<string>();
   for (const [i, it] of p.items.entries()) {
-    for (const key of [`no:${it.memberNumber}`, `nip:${it.employeeId}`]) {
-      if (seen.has(key)) throw badRequest(`Baris ${i + 1}: ${key.startsWith("no:") ? "No Anggota" : "NIP"} duplikat di dalam file (${key.slice(key.indexOf(":") + 1)})`);
-      seen.add(key);
-    }
+    // Hanya NIP yang wajib unik; No. anggota di file boleh kosong/berulang (dibuat otomatis bila bentrok)
+    if (seen.has(it.employeeId)) throw badRequest(`Baris ${i + 1}: NIP duplikat di dalam file (${it.employeeId})`);
+    seen.add(it.employeeId);
   }
 
   let importedMembers = 0;
@@ -76,14 +76,30 @@ export async function importOpeningBalances(
     monthlyVoluntarySaving: item.monthlyVoluntarySaving,
   });
 
+  // Nomor anggota otomatis: ANG-xxxx berikutnya setelah nomor terbesar yang ada
+  const existingNos = await tx.member.findMany({ where: { memberNumber: { startsWith: "ANG-" } }, select: { memberNumber: true } });
+  let nextNo = existingNos.reduce((mx, m) => Math.max(mx, Number(m.memberNumber.slice(4)) || 0), 0);
+  const autoNumber = async () => {
+    for (;;) {
+      nextNo += 1;
+      const no = `ANG-${String(nextNo).padStart(4, "0")}`;
+      if (!(await tx.member.findUnique({ where: { memberNumber: no } }))) return no;
+    }
+  };
+
   for (const [i, item] of p.items.entries()) {
-    let member = await tx.member.findUnique({ where: { memberNumber: item.memberNumber }, include: { savingAccounts: true } });
+    // Dicocokkan lewat NIP; No. anggota di file tidak dipakai untuk mencocokkan (bisa berupa nomor urut).
+    let member = await tx.member.findUnique({ where: { employeeId: item.employeeId }, include: { savingAccounts: true } });
     if (!member) {
-      const nipUsed = await tx.member.findUnique({ where: { employeeId: item.employeeId } });
-      if (nipUsed) throw badRequest(`Baris ${i + 1}: NIP ${item.employeeId} sudah dipakai anggota ${nipUsed.memberNumber}`);
+      let memberNumber = item.memberNumber;
+      if (memberNumber) {
+        const noUsed = await tx.member.findUnique({ where: { memberNumber } });
+        if (noUsed) memberNumber = ""; // nomor di file sudah dipakai anggota lain (mis. nomor urut) → buat otomatis
+      }
+      if (!memberNumber) memberNumber = await autoNumber();
       member = await tx.member.create({
         data: {
-          memberNumber: item.memberNumber,
+          memberNumber,
           employeeId: item.employeeId,
           fullName: item.fullName,
           department: item.department,
@@ -104,6 +120,7 @@ export async function importOpeningBalances(
             username: uname,
             fullName: item.fullName,
             passwordHash: p.defaultPasswordHash,
+            mustChangePassword: true, // password bawaan impor wajib diganti saat login pertama
             memberId: member.id,
             roles: { create: [{ role: "ANGGOTA" }] },
           },

@@ -10,16 +10,32 @@ type Db = Prisma.TransactionClient | PrismaClient;
  * (metode langsung), Laporan Sumber & Penggunaan Dana Kebajikan, dan Catatan atas Laporan Keuangan.
  */
 
-export type ReportType = "BULAN" | "TW1" | "SEM1" | "TW3" | "TAHUN";
+export type ReportType = "BULAN" | "TW1" | "SEM1" | "TW3" | "TAHUN" | "TANGGAL";
 export const REPORT_TYPES: Record<ReportType, { label: string; months: number | null; due: (y: number) => Date | null }> = {
   BULAN: { label: "Bulanan (internal)", months: null, due: () => null },
   TW1: { label: "Triwulan I (Jan–Mar)", months: 3, due: (y) => new Date(y, 3, 20) },
   SEM1: { label: "Triwulan II / Semester I (Jan–Jun)", months: 6, due: (y) => new Date(y, 6, 20) },
   TW3: { label: "Triwulan III (Jan–Sep)", months: 9, due: (y) => new Date(y, 9, 20) },
   TAHUN: { label: "Tahunan (Jan–Des)", months: 12, due: (y) => new Date(y + 1, 3, 30) },
+  TANGGAL: { label: "Cut-off per tanggal", months: null, due: () => null },
 };
 
-export function reportRange(type: ReportType, year: number, month?: number) {
+const parseDay = (s: string | undefined) => {
+  if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
+  const [y, m, d] = s.split("-").map(Number);
+  const dt = new Date(y, m - 1, d);
+  return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d ? dt : null;
+};
+
+export function reportRange(type: ReportType, year: number, month?: number, fromStr?: string, toStr?: string) {
+  if (type === "TANGGAL") {
+    // Cut-off bebas: posisi keuangan per akhir hari "to"; arus/PHU untuk rentang from..to
+    const to = parseDay(toStr) ?? new Date();
+    const from = parseDay(fromStr) ?? new Date(to.getFullYear(), 0, 1);
+    const toEnd = new Date(to.getFullYear(), to.getMonth(), to.getDate(), 23, 59, 59, 999);
+    const fmt = (d: Date) => d.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
+    return { from, to: toEnd, title: `Cut-off ${fmt(to)} (periode ${fmt(from)} – ${fmt(to)})` };
+  }
   if (type === "BULAN") {
     const m = month ?? 1;
     return { from: new Date(year, m - 1, 1), to: new Date(year, m, 0, 23, 59, 59, 999), title: new Date(year, m - 1, 1).toLocaleDateString("id-ID", { month: "long", year: "numeric" }) };
@@ -39,6 +55,8 @@ const MEMBER_REF_TYPES = new Set(["PAYROLL_POST", "LOAN_DISBURSE", "INSTALLMENT_
 // Klasifikasi arus kas per akun lawan (metode langsung)
 type Activity = "OPERASI" | "INVESTASI" | "PENDANAAN";
 const CF_GROUPS: Array<{ key: string; activity: Activity; match: (c: string) => boolean; inLabel: string; outLabel: string }> = [
+  // Aset tetap (termasuk laba/rugi pelepasannya) dicek lebih dulu agar hasil penjualan aset masuk aktivitas investasi
+  { key: "ASET", activity: "INVESTASI", match: (c) => ["1301", "1302", "4106", "5105"].includes(c), inLabel: "Penerimaan dari penjualan aset tetap", outLabel: "Pembelian aset tetap" },
   { key: "PINJAMAN", activity: "OPERASI", match: (c) => ["1201", "1202"].includes(c), inLabel: "Penerimaan angsuran & pelunasan pinjaman anggota", outLabel: "Pencairan pinjaman anggota" },
   { key: "KANTOR", activity: "OPERASI", match: (c) => c === "1203", inLabel: "Penerimaan pembayaran pinjaman kantor", outLabel: "Pencairan pinjaman kantor" },
   { key: "SUKARELA", activity: "OPERASI", match: (c) => c === "2101", inLabel: "Penerimaan simpanan sukarela", outLabel: "Penarikan simpanan sukarela" },
@@ -46,7 +64,6 @@ const CF_GROUPS: Array<{ key: string; activity: Activity; match: (c: string) => 
   { key: "BEBAN", activity: "OPERASI", match: (c) => c.startsWith("5"), inLabel: "Pengembalian beban", outLabel: "Pembayaran beban operasional" },
   { key: "KEBAJIKAN", activity: "OPERASI", match: (c) => c === "2103" || c === "2108", inLabel: "Penerimaan dana kebajikan & non-halal", outLabel: "Penyaluran dana kebajikan & non-halal" },
   { key: "DANA_SHU", activity: "OPERASI", match: (c) => ["2105", "2106", "2107"].includes(c), inLabel: "Penerimaan dana pengurus/pendidikan/pembangunan", outLabel: "Penggunaan dana pengurus/pendidikan/pembangunan" },
-  { key: "ASET", activity: "INVESTASI", match: (c) => c === "1301" || c === "1302", inLabel: "Penjualan aset tetap", outLabel: "Pembelian aset tetap" },
   { key: "MODAL", activity: "PENDANAAN", match: (c) => c === "3101" || c === "3102", inLabel: "Penerimaan simpanan pokok & wajib", outLabel: "Pengembalian simpanan pokok & wajib (anggota keluar)" },
   { key: "SHU", activity: "PENDANAAN", match: (c) => c === "2104", inLabel: "Penerimaan terkait SHU", outLabel: "Pembayaran SHU kepada anggota" },
   { key: "EKUITAS_LAIN", activity: "PENDANAAN", match: (c) => c.startsWith("3"), inLabel: "Penerimaan modal / saldo awal", outLabel: "Pengeluaran ekuitas lain" },
@@ -55,8 +72,9 @@ const cfGroupOf = (code: string) => CF_GROUPS.find((g) => g.match(code)) ?? { ke
 
 interface Line { code: string; name: string; category: string; debit: number; credit: number; memberId: string | null; date: Date; referenceType: string; entryId: string }
 
-export async function buildFinancialStatements(db: Db, p: { type: ReportType; year: number; month?: number }) {
-  const { from, to, title } = reportRange(p.type, p.year, p.month);
+export async function buildFinancialStatements(db: Db, p: { type: ReportType; year: number; month?: number; from?: string; to?: string }) {
+  const { from, to, title } = reportRange(p.type, p.year, p.month, p.from, p.to);
+  if (from > to) throw new Error("Tanggal awal tidak boleh setelah tanggal cut-off");
   const [accounts, rawLines, settings, cashAccounts] = await Promise.all([
     db.account.findMany({ orderBy: { code: "asc" } }),
     db.journalLine.findMany({
@@ -116,7 +134,8 @@ export async function buildFinancialStatements(db: Db, p: { type: ReportType; ye
   };
 
   // ---- 2. Laporan Perhitungan Hasil Usaha (anggota vs non-anggota) ------------------
-  const plLines = inPeriod.filter((l) => l.referenceType !== "SHU_CLOSING" && (l.category === "REVENUE" || l.category === "EXPENSE"));
+  const isShuClosing = (rt: string) => rt === "SHU_CLOSING" || rt === "SHU_CLOSING_REVERSAL";
+  const plLines = inPeriod.filter((l) => !isShuClosing(l.referenceType) && (l.category === "REVENUE" || l.category === "EXPENSE"));
   const revMap = new Map<string, { code: string; name: string; anggota: number; nonAnggota: number }>();
   const expMap = new Map<string, { code: string; name: string; amount: number }>();
   for (const l of plLines) {
@@ -186,12 +205,14 @@ export async function buildFinancialStatements(db: Db, p: { type: ReportType; ye
   const danaKebajikan = {
     opening: (openingBal.get("2103") ?? 0) + (openingBal.get("2108") ?? 0),
     sources: [
-      { label: "Infak, sedekah & dana sosial dari anggota/pihak lain", amount: kebSum((l) => l.code === "2103" && l.referenceType !== "SHU_CLOSING", (l) => l.credit) },
-      { label: "Alokasi SHU untuk dana sosial", amount: kebSum((l) => l.code === "2103" && l.referenceType === "SHU_CLOSING", (l) => l.credit) },
+      { label: "Infak, sedekah & dana sosial dari anggota/pihak lain", amount: kebSum((l) => l.code === "2103" && !isShuClosing(l.referenceType) && l.referenceType !== "SHU_ARREAR_TRANSFER", (l) => l.credit) },
+      { label: "SHU tahun lalu yang tidak diambil (dialihkan berdasarkan keputusan RAT)", amount: kebSum((l) => l.code === "2103" && l.referenceType === "SHU_ARREAR_TRANSFER", (l) => l.credit) },
+      // alokasi SHU bersih (penetapan dikurangi pembatalannya)
+      { label: "Alokasi SHU untuk dana sosial", amount: kebSum((l) => l.code === "2103" && isShuClosing(l.referenceType), (l) => l.credit - l.debit) },
       { label: "Pendapatan non-halal (bunga bank konvensional, denda, dll.)", amount: kebSum((l) => l.code === "2108", (l) => l.credit) },
     ],
     uses: [
-      { label: "Penyaluran dana sosial / qardhul hasan", amount: kebSum((l) => l.code === "2103", (l) => l.debit) },
+      { label: "Penyaluran dana sosial / qardhul hasan", amount: kebSum((l) => l.code === "2103" && !isShuClosing(l.referenceType), (l) => l.debit) },
       { label: "Penyaluran dana non-halal untuk kepentingan umum", amount: kebSum((l) => l.code === "2108", (l) => l.debit) },
     ],
     closing: (closingBal.get("2103") ?? 0) + (closingBal.get("2108") ?? 0),
@@ -214,11 +235,14 @@ export async function buildFinancialStatements(db: Db, p: { type: ReportType; ye
     loanOutstanding: memberBal(u.member!.id, ["1201", "1202"], "ASSET"),
     savings: memberBal(u.member!.id, ["3101", "3102", "2101"], "OTHER"),
   }));
-  const [writeOffs, shuDist, recs, memberCount] = await Promise.all([
+  const [writeOffs, shuDist, recs, memberCount, disposals, recoveries, arrearBatches] = await Promise.all([
     db.loan.findMany({ where: { writtenOffAt: { gte: from, lte: to } }, select: { loanNumber: true, writtenOffAmount: true, writtenOffAt: true } }),
     db.shuDistribution.findMany({ where: { finalizedAt: { gte: from, lte: to } }, select: { year: true, netShu: true, ratDecisionNo: true, ratDecisionDate: true } }),
     db.bankReconciliation.findMany({ where: { period: `${to.getFullYear()}-${String(to.getMonth() + 1).padStart(2, "0")}` }, include: { cashAccount: true } }),
     db.member.groupBy({ by: ["status"], _count: true }),
+    db.fixedAsset.findMany({ where: { disposedAt: { gte: from, lte: to } }, select: { name: true, cost: true, disposalPrice: true, disposedAt: true, disposalNote: true } }),
+    db.journalEntry.findMany({ where: { referenceType: "WRITE_OFF_RECOVERY", date: { gte: from, lte: to } }, select: { description: true, lines: { select: { debit: true } } } }),
+    db.shuArrearBatch.findMany({ where: { approvalStatus: "DISETUJUI", ratDecisionDate: { gte: from, lte: to } }, select: { year: true, total: true, basisType: true, ratDecisionNo: true, ratDecisionDate: true, _count: { select: { items: true } } } }),
   ]);
   const calk = {
     general: { name: setting("coopName"), address: setting("coopAddress"), legal: setting("coopLegalNumber"), kuk: Number(setting("kategoriUsahaKoperasi") || 1), members: memberCount },
@@ -243,7 +267,10 @@ export async function buildFinancialStatements(db: Db, p: { type: ReportType; ye
     relatedParties,
     events: [
       ...shuDist.map((d) => `SHU tahun buku ${d.year} sebesar Rp ${d.netShu.toLocaleString("id-ID")} ditetapkan berdasarkan keputusan RAT No. ${d.ratDecisionNo ?? "-"}${d.ratDecisionDate ? ` tanggal ${d.ratDecisionDate.toLocaleDateString("id-ID")}` : ""}.`),
+      ...arrearBatches.map((b) => `SHU tertunda tahun buku ${b.year} sebesar Rp ${b.total.toLocaleString("id-ID")} untuk ${b._count.items} anggota/eks-anggota diakui sebagai utang SHU berdasarkan ${b.basisType === "BERITA_ACARA" ? "berita acara yang disetujui Pengawas" : "keputusan RAT"} No. ${b.ratDecisionNo} tanggal ${b.ratDecisionDate.toLocaleDateString("id-ID")}${b.basisType === "BERITA_ACARA" ? " (akan dimintakan pengesahan RAT berikutnya)" : ""}.`),
       ...writeOffs.map((w) => `Pinjaman ${w.loanNumber} sebesar Rp ${w.writtenOffAmount.toLocaleString("id-ID")} dihapusbukukan pada ${w.writtenOffAt!.toLocaleDateString("id-ID")}; hak tagih tetap ada.`),
+      ...recoveries.map((r) => `${r.description.split(" — ")[0]} sebesar Rp ${r.lines.reduce((s, l) => s + l.debit, 0).toLocaleString("id-ID")}.`),
+      ...disposals.map((d) => `Aset tetap ${d.name} (harga perolehan Rp ${d.cost.toLocaleString("id-ID")}) ${d.disposalPrice > 0 ? `dijual Rp ${d.disposalPrice.toLocaleString("id-ID")}` : "dihapus"} pada ${d.disposedAt!.toLocaleDateString("id-ID")}: ${d.disposalNote ?? ""}.`),
     ],
     reconciliations: recs.map((r) => ({ account: r.cashAccount.label, statementBalance: r.statementBalance, ledgerBalance: r.ledgerBalance, difference: r.difference, note: r.note })),
   };

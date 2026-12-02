@@ -62,7 +62,8 @@ export async function GET(req: NextRequest) {
   };
 
   // Laba rugi: jurnal penutup SHU dikecualikan supaya pendapatan/beban tidak tampil nol/negatif
-  const plLines = cumulativeLines.filter((l) => l.journalEntry.referenceType !== "SHU_CLOSING");
+  // Jurnal penutup SHU (dan pembatalannya) bukan pendapatan/beban operasional
+  const plLines = cumulativeLines.filter((l) => l.journalEntry.referenceType !== "SHU_CLOSING" && l.journalEntry.referenceType !== "SHU_CLOSING_REVERSAL");
   const neracaAccounts = calc(cumulativeLines);
   const monthAccounts = calc(plLines.filter((l) => l.journalEntry.date >= startOfMonth));
   const ytdAccounts = calc(plLines.filter((l) => l.journalEntry.date >= startOfYear));

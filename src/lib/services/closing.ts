@@ -4,6 +4,7 @@ import { logAudit } from "../audit";
 import { hasAnyRole, type SessionUser } from "../roles";
 import { getSettingNumber } from "../settings";
 import { badRequest, forbidden, notFound } from "./errors";
+import { resolveCashAccount } from "./cashAccounts";
 import { accountBalance, getKspUnit } from "./ledger";
 
 type Tx = Prisma.TransactionClient;
@@ -65,7 +66,7 @@ export async function computeAllowance(db: Db, asOf: Date) {
     const k = classify(Math.max(0, days));
     rows.push({
       kind: "ANGGOTA", id: l.id, loanNumber: l.loanNumber, borrower: `${l.member.memberNumber} — ${l.member.fullName}`,
-      type: l.type === "CASH" ? "Pribadi" : "Barang", remaining: l.remainingPrincipal, daysOverdue: Math.max(0, days),
+      type: l.type === "CASH" ? "Pinjaman" : "Pembiayaan", remaining: l.remainingPrincipal, daysOverdue: Math.max(0, days),
       kol: k.key, kolLabel: k.label, rate: rates[k.key], allowance: Math.round((l.remainingPrincipal * rates[k.key]) / 100),
     });
   }
@@ -227,4 +228,83 @@ export async function unlockPeriod(tx: Tx, p: { actor: SessionUser; reason: stri
   await tx.bookLock.delete({ where: { period: last.period } });
   await logAudit(tx, { userId: p.actor.id, role: p.actor.roles.join(","), action: "UNLOCK_PERIOD", entityType: "Period", entityId: last.period, details: { reason } });
   return { unlocked: last.period, lockedThrough: await getLockedThrough(tx) };
+}
+
+// ---------------------------------------------------------------------------
+// Pemulihan pinjaman yang sudah dihapus buku (hak tagih tetap ada):
+// kas masuk dicatat sebagai pendapatan pemulihan (4105), tidak menghidupkan kembali piutang.
+// ---------------------------------------------------------------------------
+export async function recoverWrittenOff(
+  tx: Tx,
+  p: { actor: SessionUser; loanId: string; amount: number; method: "TUNAI" | "TRANSFER"; referenceNo?: string; cashAccountCode?: string; now?: Date }
+) {
+  if (!hasAnyRole(p.actor, ["BENDAHARA"])) throw forbidden("Hanya Bendahara yang dapat mencatat penerimaan pemulihan");
+  const now = p.now ?? new Date();
+  const loan = await tx.loan.findUnique({ where: { id: p.loanId }, include: { member: true } });
+  if (!loan) throw notFound("Pinjaman tidak ditemukan");
+  if (loan.status !== "DIHAPUSBUKUKAN") throw badRequest("Hanya pinjaman berstatus DIHAPUSBUKUKAN yang dapat dicatat pemulihannya");
+  const outstanding = loan.writtenOffAmount - loan.recoveredAmount;
+  if (!Number.isInteger(p.amount) || p.amount <= 0) throw badRequest("Nominal pemulihan harus lebih dari nol");
+  if (p.amount > outstanding) throw badRequest(`Melebihi sisa yang dihapus buku (${rp(outstanding)})`);
+  const ref = p.referenceNo?.trim().slice(0, 100) || "";
+  if (p.method === "TRANSFER" && !ref) throw badRequest("Nomor bukti transfer wajib diisi");
+  const cash = (await resolveCashAccount(tx, p.cashAccountCode)).code;
+
+  await postJournalEntry(tx, {
+    businessUnitId: loan.businessUnitId, date: now,
+    description: `Pemulihan pinjaman dihapus buku ${loan.loanNumber} (${loan.member.fullName}) — ${p.method === "TUNAI" ? "Tunai" : "Transfer"}${ref ? ` • ${ref}` : ""}`,
+    referenceType: "WRITE_OFF_RECOVERY", referenceId: loan.id, createdById: p.actor.id,
+    lines: [
+      { accountCode: cash, debit: p.amount, memberId: loan.memberId, loanId: loan.id },
+      { accountCode: COA_CODES.PENDAPATAN_PEMULIHAN, credit: p.amount, memberId: loan.memberId, loanId: loan.id },
+    ],
+  });
+  const res = await tx.loan.update({ where: { id: loan.id }, data: { recoveredAmount: { increment: p.amount } } });
+  await logAudit(tx, {
+    userId: p.actor.id, role: p.actor.roles.join(","), action: "WRITE_OFF_RECOVERY", entityType: "Loan", entityId: loan.id,
+    details: { loanNumber: loan.loanNumber, amount: p.amount, method: p.method, referenceNo: ref, remaining: outstanding - p.amount },
+  });
+  return { loan: res, remaining: outstanding - p.amount };
+}
+
+// ---------------------------------------------------------------------------
+// Pelepasan aset tetap (dijual atau dihapus karena rusak/hilang):
+// Dr Kas (harga jual) + Dr Akumulasi penyusutan aset ini, Cr Aset tetap (harga perolehan);
+// selisih → Keuntungan (4106) atau Kerugian (5105) pelepasan aset.
+// ---------------------------------------------------------------------------
+export async function disposeAsset(
+  tx: Tx,
+  p: { actor: SessionUser; assetId: string; price: number; note: string; cashAccountCode?: string; now?: Date }
+) {
+  if (!hasAnyRole(p.actor, ["BENDAHARA"])) throw forbidden("Hanya Bendahara yang dapat mencatat pelepasan aset");
+  const now = p.now ?? new Date();
+  const note = p.note.trim();
+  if (note.length < 5) throw badRequest("Keterangan pelepasan wajib diisi (mis. dijual ke siapa, atau rusak/hilang)");
+  if (!Number.isInteger(p.price) || p.price < 0) throw badRequest("Harga jual harus angka ≥ 0 (isi 0 bila dihapus karena rusak/hilang)");
+  const asset = await tx.fixedAsset.findUnique({ where: { id: p.assetId }, include: { depreciations: true } });
+  if (!asset) throw notFound("Aset tidak ditemukan");
+  if (asset.status !== "AKTIF") throw badRequest("Aset sudah tidak aktif");
+
+  const accumulated = asset.depreciations.reduce((s, d) => s + d.amount, 0);
+  const bookValue = asset.cost - accumulated;
+  const gain = p.price - bookValue;
+  const unit = await getKspUnit(tx);
+  const lines: JournalLineInput[] = [
+    { accountCode: COA_CODES.AKUM_PENYUSUTAN, debit: accumulated },
+    { accountCode: COA_CODES.ASET_TETAP, credit: asset.cost },
+  ];
+  if (p.price > 0) lines.push({ accountCode: (await resolveCashAccount(tx, p.cashAccountCode)).code, debit: p.price });
+  if (gain > 0) lines.push({ accountCode: COA_CODES.LABA_PELEPASAN_ASET, credit: gain });
+  if (gain < 0) lines.push({ accountCode: COA_CODES.RUGI_PELEPASAN_ASET, debit: -gain });
+  await postJournalEntry(tx, {
+    businessUnitId: unit.id, date: now,
+    description: `${p.price > 0 ? "Penjualan" : "Penghapusan"} aset tetap: ${asset.name} — ${note}`,
+    referenceType: "ASSET_DISPOSAL", referenceId: asset.id, createdById: p.actor.id, lines,
+  });
+  const res = await tx.fixedAsset.update({ where: { id: asset.id }, data: { status: "DILEPAS", disposedAt: now, disposalPrice: p.price, disposalNote: note.slice(0, 300) } });
+  await logAudit(tx, {
+    userId: p.actor.id, role: p.actor.roles.join(","), action: "DISPOSE_ASSET", entityType: "FixedAsset", entityId: asset.id,
+    details: { name: asset.name, cost: asset.cost, accumulated, bookValue, price: p.price, gain, note },
+  });
+  return { asset: res, bookValue, gain };
 }

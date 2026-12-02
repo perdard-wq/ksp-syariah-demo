@@ -379,9 +379,9 @@ export default function PayrollKasTab({ userRoles }: { userRoles: AppRole[] }) {
                     <th className="py-2 px-3">Anggota</th>
                     <th className="py-2 px-3 text-right">Simp. Wajib</th>
                     <th className="py-2 px-3 text-right">Simp. Sukarela</th>
-                    <th className="py-2 px-3 text-right">Cicilan Pribadi</th>
-                    <th className="py-2 px-3 text-right">Cicilan Barang</th>
-                    <th className="py-2 px-3 text-right">Admin Barang</th>
+                    <th className="py-2 px-3 text-right">Cicilan Pinjaman</th>
+                    <th className="py-2 px-3 text-right">Cicilan Pembiayaan</th>
+                    <th className="py-2 px-3 text-right">Jasa Pembiayaan</th>
                     <th className="py-2 px-3 text-right">Total Tagihan</th>
                     <th className="py-2 px-3 text-right">Potongan Aktual</th>
                     <th className="py-2 px-3 text-right">Status / Aksi</th>

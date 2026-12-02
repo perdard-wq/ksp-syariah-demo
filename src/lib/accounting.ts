@@ -29,6 +29,9 @@ export const COA_CODES = {
   PENDAPATAN_LAIN: "4102",
   PENDAPATAN_ADMIN: "4103",
   PENDAPATAN_JASA_PEMBIAYAAN: "4104",
+  PENDAPATAN_PEMULIHAN: "4105",
+  LABA_PELEPASAN_ASET: "4106",
+  RUGI_PELEPASAN_ASET: "5105",
   BEBAN_OPERASIONAL: "5101",
   BEBAN_ADMIN_BANK: "5102",
 } as const;
@@ -37,13 +40,13 @@ export const COA_CODES = {
 export const CHART_OF_ACCOUNTS = [
   { code: "1101", name: "Kas & Bank Koperasi", category: "ASSET", normalBalance: "DEBIT" },
   { code: "1201", name: "Piutang Pembiayaan Tunai", category: "ASSET", normalBalance: "DEBIT" },
-  { code: "1202", name: "Piutang Murabahah (Barang)", category: "ASSET", normalBalance: "DEBIT" },
+  { code: "1202", name: "Piutang Pembiayaan Barang", category: "ASSET", normalBalance: "DEBIT" },
   { code: "1203", name: "Piutang Pinjaman Kantor", category: "ASSET", normalBalance: "DEBIT" },
   { code: "1209", name: "Penyisihan Piutang Tak Tertagih", category: "ASSET", normalBalance: "CREDIT" },
   { code: "1301", name: "Aset Tetap / Peralatan Kantor", category: "ASSET", normalBalance: "DEBIT" },
   { code: "1302", name: "Akumulasi Penyusutan Aset Tetap", category: "ASSET", normalBalance: "CREDIT" },
   { code: "2101", name: "Simpanan Sukarela Anggota", category: "LIABILITY", normalBalance: "CREDIT" },
-  { code: "2102", name: "Margin Murabahah Tangguhan", category: "LIABILITY", normalBalance: "CREDIT" },
+  { code: "2102", name: "Margin Tangguhan (skema lama, data impor)", category: "LIABILITY", normalBalance: "CREDIT" },
   { code: "2103", name: "Dana Sosial & Kebajikan / Qardhul Hasan", category: "LIABILITY", normalBalance: "CREDIT" },
   { code: "2104", name: "Utang Pembagian SHU Anggota", category: "LIABILITY", normalBalance: "CREDIT" },
   { code: "2105", name: "Dana Pengurus & Pengelola (Alokasi SHU)", category: "LIABILITY", normalBalance: "CREDIT" },
@@ -55,14 +58,17 @@ export const CHART_OF_ACCOUNTS = [
   { code: "3201", name: "Laba Ditahan Pembiayaan", category: "EQUITY", normalBalance: "CREDIT" },
   { code: "3202", name: "Cadangan Koperasi (Alokasi SHU)", category: "EQUITY", normalBalance: "CREDIT" },
   { code: "3301", name: "Ekuitas Saldo Awal / Penyeimbang", category: "EQUITY", normalBalance: "CREDIT" },
-  { code: "4101", name: "Pendapatan Margin Murabahah", category: "REVENUE", normalBalance: "CREDIT" },
+  { code: "4101", name: "Pendapatan Margin (skema lama, data impor)", category: "REVENUE", normalBalance: "CREDIT" },
   { code: "4102", name: "Pendapatan Bagi Hasil Bank Syariah / Lain-lain", category: "REVENUE", normalBalance: "CREDIT" },
   { code: "4103", name: "Pendapatan Administrasi Pinjaman", category: "REVENUE", normalBalance: "CREDIT" },
   { code: "4104", name: "Pendapatan Jasa Pembiayaan", category: "REVENUE", normalBalance: "CREDIT" },
+  { code: "4105", name: "Pendapatan Pemulihan Piutang Dihapusbukukan", category: "REVENUE", normalBalance: "CREDIT" },
+  { code: "4106", name: "Keuntungan Pelepasan Aset Tetap", category: "REVENUE", normalBalance: "CREDIT" },
   { code: "5101", name: "Beban Operasional & ATK", category: "EXPENSE", normalBalance: "DEBIT" },
   { code: "5102", name: "Beban Administrasi Bank", category: "EXPENSE", normalBalance: "DEBIT" },
   { code: "5103", name: "Beban Penyisihan Piutang", category: "EXPENSE", normalBalance: "DEBIT" },
   { code: "5104", name: "Beban Penyusutan Aset Tetap", category: "EXPENSE", normalBalance: "DEBIT" },
+  { code: "5105", name: "Kerugian Pelepasan Aset Tetap", category: "EXPENSE", normalBalance: "DEBIT" },
 ] as const;
 
 /** Akun kas & setara kas = semua akun 11xx (satu per rekening kas/bank). */
@@ -122,10 +128,12 @@ export async function postJournalEntry(
     return null;
   }
 
-  // Kunci periode: jurnal tidak boleh masuk ke bulan yang sudah ditutup (kecuali jurnal penutup SHU akhir tahun)
+  // Kunci periode: jurnal tidak boleh masuk ke bulan yang sudah ditutup (kecuali jurnal penutup SHU akhir tahun
+  // dan pembatalannya oleh Ketua, yang memang bertanggal 31 Desember tahun buku)
   const entryDate = params.date ?? new Date();
   const locked = await getLockedThrough(tx);
-  if (locked && params.referenceType !== "SHU_CLOSING" && entryDate <= endOfPeriod(locked)) {
+  const lockExempt = params.referenceType === "SHU_CLOSING" || params.referenceType === "SHU_CLOSING_REVERSAL";
+  if (locked && !lockExempt && entryDate <= endOfPeriod(locked)) {
     const [ly, lm] = locked.split("-").map(Number);
     throw new ServiceError(
       400,

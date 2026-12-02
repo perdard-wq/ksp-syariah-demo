@@ -144,6 +144,12 @@ export default function PerjanjianPinjaman({ loan, settings, onClose }: { loan: 
             <li>PIHAK KEDUA dapat melunasi sisa {jenis.toLowerCase()} lebih cepat sewaktu-waktu. {jenis} ulang hanya dapat diajukan setelah ketentuan jumlah angsuran terpenuhi dan sisa {jenis.toLowerCase()} sebelumnya dilunasi.</li>
             <li>Apabila PIHAK KEDUA berhenti/pindah tugas atau masa kerjanya berakhir sebelum {jenis.toLowerCase()} lunas, sisa kewajiban diperhitungkan dengan simpanan PIHAK KEDUA dan/atau wajib dilunasi sebelum keluar.</li>
             <li>PIHAK KEDUA menyatakan {jenis.toLowerCase()} ini tidak menggunakan nama pegawai lain.</li>
+            <li>
+              Perjanjian ini dibuat berdasarkan ketentuan simpan pinjam {coop} {isCash ? "Pasal 3, 5, dan 6" : "Pasal 4, 5, dan 6"}
+              {isCash
+                ? "; biaya administrasi merupakan biaya yang dikeluarkan kepada peminjam."
+                : "; barang dibeli oleh koperasi lalu diserahkan kepada PIHAK KEDUA, dan biaya jasa merupakan bagian keuntungan koperasi."}
+            </li>
             <li>Hal-hal yang belum diatur dalam perjanjian ini mengikuti Anggaran Dasar, Anggaran Rumah Tangga, dan ketentuan simpan pinjam {coop}.</li>
           </ol>
           {loan.verificationNote && <p style={{ marginTop: 8, fontSize: 12 }}>Catatan verifikasi: {loan.verificationNote}</p>}

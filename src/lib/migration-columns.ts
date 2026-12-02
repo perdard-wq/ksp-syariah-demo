@@ -30,7 +30,7 @@ export const MIGRATION_TEMPLATE_COLUMNS: Array<{
   example: string | number;
   note: string;
 }> = [
-  { header: "No Anggota", field: "memberNumber", kind: "text", example: "ANG-101", note: "Wajib, unik" },
+  { header: "No Anggota", field: "memberNumber", kind: "text", example: "ANG-101", note: "Opsional. Anggota dicocokkan lewat NIP; kosong/terpakai = dibuat otomatis" },
   { header: "NIP", field: "employeeId", kind: "text", example: "19930101", note: "Wajib, unik" },
   { header: "Nama Lengkap", field: "fullName", kind: "text", example: "Contoh Anggota Migrasi", note: "Wajib" },
   { header: "Unit Kerja", field: "department", kind: "text", example: "Keuangan", note: "Wajib" },

@@ -48,6 +48,7 @@ model Member {
   payrollItems   PayrollDeductionItem[]
   journalLines   JournalLine[]
   shuShares      ShuMemberShare[]
+  shuArrears     ShuArrear[]
   voluntaryRequests VoluntarySavingRequest[]
 }
 
@@ -185,7 +186,10 @@ model FixedAsset {
   residualValue     Int                      @default(0)
   usefulLifeMonths  Int
   cashTransactionId String?                  @unique
-  status            String                   @default("AKTIF") // AKTIF | DIBATALKAN
+  status            String                   @default("AKTIF") // AKTIF | DIBATALKAN | DILEPAS (dijual/dihapus)
+  disposedAt        DateTime?
+  disposalPrice     Int                      @default(0)
+  disposalNote      String?
   createdAt         DateTime                 @default(now())
   depreciations     FixedAssetDepreciation[]
 }
@@ -200,6 +204,22 @@ model FixedAssetDepreciation {
   asset          FixedAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
 
   @@unique([assetId, period])
+}
+
+// Catatan penyampaian laporan periodik/tahunan ke ODS Mandiri Kemenkop (Permenkop UKM 2/2024)
+model ReportSubmission {
+  id            String   @id @default(cuid())
+  type          String   // TW1 | SEM1 | TW3 | TAHUN
+  year          Int
+  submittedAt   DateTime
+  receiptNo     String?
+  note          String?
+  channel       String   @default("ODS_MANDIRI") // ODS_MANDIRI | MANUAL (pengecualian Permenkop 2/2024 Ps 10)
+  decisionId    String?  // keputusan pelaporan yang mendasari (OdsDecision)
+  recordedById  String
+  createdAt     DateTime @default(now())
+
+  @@unique([type, year])
 }
 
 // Kunci periode (tutup buku bulanan): jurnal bertanggal ≤ akhir bulan terkunci ditolak
@@ -287,6 +307,7 @@ model Loan {
   verificationNote        String?           // pengesahan Subkoordinator Keuangan/Bendahara KANTOR: sisa penghasilan mencukupi (SOP Pasal 3.9 & 5.4)
   writtenOffAt            DateTime?         // dihapusbukukan (kolektibilitas macet), dibebankan ke penyisihan
   writtenOffAmount        Int               @default(0)
+  recoveredAmount         Int               @default(0) // penerimaan kembali atas pinjaman yang sudah dihapus buku
   appliedAt               DateTime          @default(now())
   verifiedById            String?
   verifiedAt              DateTime?
@@ -505,4 +526,61 @@ model ShuMemberShare {
   member              Member          @relation(fields: [memberId], references: [id])
 
   @@unique([distributionId, memberId])
+}
+
+// SHU tahun buku lama (sebelum aplikasi dipakai) hasil penetapan RAT, dicatat per orang sebagai utang SHU (2104).
+// Termasuk anggota yang sudah keluar/pensiun; yang tidak diambil sampai batas waktu dapat dialihkan atas keputusan RAT.
+model ShuArrearBatch {
+  id              String      @id @default(cuid())
+  year            Int         @unique
+  ratDecisionNo   String      // No. keputusan RAT, atau No. notulen/berita acara bila basisType = BERITA_ACARA
+  ratDecisionDate DateTime
+  basisType       String      @default("RAT") // RAT | BERITA_ACARA (notulen/BA yang wajib disetujui Pengawas)
+  approvalStatus  String      @default("DISETUJUI") // MENUNGGU_PENGAWAS | DISETUJUI
+  supervisorApprovedById String?
+  supervisorApprovedAt   DateTime?
+  supervisorNote  String?
+  documentFile    String?     // PDF notulen/BA/keputusan RAT (storage/shu-arrears)
+  documentName    String?
+  sourceAccount   String      // akun asal: 3301 | 3201 | 3202, atau 2104 bila sudah tercatat sebagai utang SHU (tanpa jurnal)
+  claimDeadline   DateTime?   // batas waktu pengambilan sesuai keputusan RAT/AD-ART
+  total           Int
+  journalEntryId  String?
+  createdById     String?
+  createdAt       DateTime    @default(now())
+  items           ShuArrear[]
+}
+
+model ShuArrear {
+  id                 String         @id @default(cuid())
+  batchId            String
+  memberId           String?        // null = eks-anggota yang tidak ada di data anggota aplikasi
+  memberRef          String         // No. anggota / NIP sesuai daftar RAT
+  fullName           String
+  amount             Int
+  status             String         @default("BELUM") // BELUM | DIBAYAR | DIALIHKAN
+  paidAt             DateTime?
+  paidMethod         String?        // SUKARELA | KAS
+  paidRef            String?
+  transferredTo      String?        // 2103 (dana sosial/kebajikan) | 3202 (cadangan)
+  transferDecisionNo String?
+  batch              ShuArrearBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  member             Member?        @relation(fields: [memberId], references: [id])
+
+  @@unique([batchId, memberRef])
+  @@index([memberId])
+}
+
+// Keputusan untuk memenuhi kewajiban pelaporan perkoperasian lewat ODS Mandiri Kemenkop
+// (diputuskan Kepala Unit Kerja, Pengawas, atau Ketua Koperasi).
+model OdsDecision {
+  id            String   @id @default(cuid())
+  decidedByRole String   // KEPALA_UNIT_KERJA | PENGAWAS | KETUA
+  decidedByName String
+  decisionNo    String
+  decisionDate  DateTime
+  note          String?
+  isActive      Boolean  @default(true)
+  recordedById  String
+  createdAt     DateTime @default(now())
 }

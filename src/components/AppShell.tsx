@@ -69,6 +69,13 @@ const ROLE_LABEL: Record<string, string> = {
   ANGGOTA: "Anggota",
 };
 
+// Label pendek untuk navigasi bawah di HP
+const SHORT_LABEL: Record<string, string> = {
+  anggota: "Beranda", sukarela: "Sukarela", workflow: "Pinjaman", kantor: "Kantor", members: "Anggota",
+  payroll: "Kas", laporan: "Laporan", dokumentasi: "Dokumen", pengawasan: "Ringkasan", audit: "Audit",
+  pengaturan: "Pengaturan", akun: "Akun",
+};
+
 export default function AppShell({ user, initialSettings }: { user: SessionUser; initialSettings: Record<string, string> }) {
   const router = useRouter();
   const [settings, setSettings] = useState(initialSettings);
@@ -287,6 +294,33 @@ export default function AppShell({ user, initialSettings }: { user: SessionUser;
         <Sidebar compact={collapsed} />
       </aside>
 
+      {/* Navigasi bawah khusus HP: menu utama sebagai tab; bila menu > 4, tab terakhir membuka daftar lengkap */}
+      <nav aria-label="Navigasi bawah" className="fixed bottom-0 inset-x-0 z-30 md:hidden no-print border-t" style={{ backgroundColor: "var(--card)", borderColor: "var(--border)", paddingBottom: "env(safe-area-inset-bottom)" }}>
+        <div className="grid" style={{ gridTemplateColumns: `repeat(${Math.min(navItems.length, 4)}, minmax(0, 1fr))` }}>
+          {(navItems.length > 4 ? navItems.slice(0, 3) : navItems).map((t) => {
+            const Icon = t.icon;
+            const isActive = activeTab === t.id;
+            return (
+              <button
+                key={t.id}
+                onClick={() => go(t.id)}
+                aria-current={isActive ? "page" : undefined}
+                className="flex flex-col items-center justify-center gap-0.5 h-16 text-[11px] font-semibold cursor-pointer"
+                style={{ color: isActive ? "var(--primary)" : "var(--muted)" }}
+              >
+                <Icon size={21} aria-hidden="true" />
+                <span className="truncate max-w-full px-1">{SHORT_LABEL[t.id] ?? t.label}</span>
+              </button>
+            );
+          })}
+          {navItems.length > 4 && (
+            <button onClick={() => setMobileOpen(true)} className="flex flex-col items-center justify-center gap-0.5 h-16 text-[11px] font-semibold cursor-pointer" style={{ color: navItems.slice(0, 3).some((n) => n.id === activeTab) ? "var(--muted)" : "var(--primary)" }}>
+              <Menu size={21} aria-hidden="true" />
+              <span>Menu</span>
+            </button>
+          )}
+        </div>
+      </nav>
       {mobileOpen && (
         <div className="fixed inset-0 z-40 md:hidden no-print" role="dialog" aria-modal="true" aria-label="Menu">
           <div className="absolute inset-0" style={{ backgroundColor: "rgba(0,0,0,0.45)" }} onClick={() => setMobileOpen(false)} />
@@ -367,7 +401,7 @@ export default function AppShell({ user, initialSettings }: { user: SessionUser;
 
         {showChangePw && <ChangePasswordModal onClose={() => setShowChangePw(false)} />}
 
-        <main className="p-4 md:p-6 max-w-7xl w-full mx-auto">
+        <main className="p-4 md:p-6 pb-24 md:pb-6 max-w-7xl w-full mx-auto">
           {process.env.NEXT_PUBLIC_DEMO_MODE === "1" && (
             <div className="mb-4 text-xs px-3 py-2 rounded-lg font-medium no-print" style={{ backgroundColor: "color-mix(in srgb, var(--warning) 14%, transparent)", color: "var(--warning)" }}>
               Mode demo: seluruh data adalah data dummy dan direset otomatis setiap hari. Ketentuan simpan pinjam di aplikasi ini hanya contoh (referensi), bukan ketentuan resmi koperasi mana pun.

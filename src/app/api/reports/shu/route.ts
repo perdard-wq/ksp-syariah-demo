@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUser, hasAnyRole } from "@/lib/auth";
 import { errorResponse } from "@/lib/api";
 import { LONG_TX } from "@/lib/services/errors";
-import { computeShu, finalizeShu, payShu } from "@/lib/services/shu";
+import { cancelShu, computeShu, finalizeShu, payShu } from "@/lib/services/shu";
 
 /** GET /api/reports/shu?year=2026[&format=xlsx] — simulasi / hasil penetapan SHU per anggota. */
 export async function GET(req: NextRequest) {
@@ -63,6 +63,7 @@ export async function GET(req: NextRequest) {
 }
 
 const actionSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("cancel"), year: z.number().int().min(2000).max(2100), reason: z.string().min(10).max(300) }),
   z.object({
     action: z.literal("finalize"),
     year: z.number().int().min(2000).max(2100),
@@ -93,6 +94,11 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    if (d.action === "cancel") {
+      // Peran Ketua diperiksa di service (cancelShu)
+      const res = await prisma.$transaction((tx) => cancelShu(tx, { actor: user!, year: d.year, reason: d.reason }), LONG_TX);
+      return NextResponse.json({ ...(await computeShu(prisma, d.year)), cancelResult: res });
+    }
     if (d.action === "pay") {
       const res = await prisma.$transaction((tx) => payShu(tx, { actor: user!, year: d.year, method: d.method, referenceNo: d.referenceNo, cashAccountCode: d.cashAccountCode }), LONG_TX);
       return NextResponse.json({ ...(await computeShu(prisma, d.year)), payResult: res });

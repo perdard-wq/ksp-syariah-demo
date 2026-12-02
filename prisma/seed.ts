@@ -15,6 +15,7 @@ const SETTINGS = [
   { key: "coopName", value: "KSP Syariah Unit Kerja", label: "Nama Koperasi", description: "Nama resmi koperasi yang tampil di header dan kop surat cetakan", category: "UMUM", valueType: "TEXT" },
   { key: "coopAddress", value: "Jl. Contoh No. 1, Kota", label: "Alamat Koperasi", description: "Alamat yang tampil pada kop surat cetakan laporan & e-Statement", category: "UMUM", valueType: "TEXT" },
   { key: "coopLegalNumber", value: "Badan Hukum No. -", label: "Nomor Badan Hukum", description: "Nomor badan hukum / NIK koperasi untuk kop surat", category: "UMUM", valueType: "TEXT" },
+  { key: "nomorIndukKoperasi", value: "", label: "Nomor Induk Koperasi (NIK)", description: "Nomor Induk Koperasi dari Kemenkop, kunci akun ODS Mandiri", category: "UMUM", valueType: "TEXT" },
   { key: "adArtReference", value: "AD/ART Koperasi (Disesuaikan Pengurus)", label: "Referensi AD/ART", description: "Nomor/tahun AD/ART atau SK Pengurus yang sedang berlaku", category: "UMUM", valueType: "TEXT" },
   { key: "adArtDocumentUrl", value: "", label: "Dokumen AD/ART (PDF)", description: "Diisi otomatis saat Pengurus mengunggah PDF AD/ART di tab Pengaturan", category: "UMUM", valueType: "TEXT" },
   { key: "adArtDocumentName", value: "", label: "Nama File AD/ART", description: "Nama file asli PDF AD/ART yang terakhir diunggah", category: "UMUM", valueType: "TEXT" },

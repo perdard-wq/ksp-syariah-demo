@@ -59,7 +59,9 @@ const TYPES = [
   { v: "SEM1", l: "Triwulan II / Semester I (Jan–Jun)" },
   { v: "TW3", l: "Triwulan III (Jan–Sep)" },
   { v: "TAHUN", l: "Tahunan (Jan–Des)" },
+  { v: "TANGGAL", l: "Cut-off per tanggal" },
 ];
+const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const inputStyle = { backgroundColor: "var(--bg)", border: "1px solid var(--border)", color: "var(--text)" };
 const money = (n: number) => (n < 0 ? `(${formatRupiah(-n)})` : formatRupiah(n));
 
@@ -89,9 +91,11 @@ export default function LaporanKeuanganLengkap({ settings }: { settings: Record<
   const [type, setType] = useState("BULAN");
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth() + 1);
+  const [fromDate, setFromDate] = useState(ymd(new Date(now.getFullYear(), 0, 1)));
+  const [toDate, setToDate] = useState(ymd(now));
   const [r, setR] = useState<Report | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const qs = `type=${type}&year=${year}&month=${month}`;
+  const qs = type === "TANGGAL" ? `type=TANGGAL&year=${year}&month=${month}&from=${fromDate}&to=${toDate}` : `type=${type}&year=${year}&month=${month}`;
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -112,10 +116,24 @@ export default function LaporanKeuanganLengkap({ settings }: { settings: Record<
             {TYPES.map((t) => <option key={t.v} value={t.v}>{t.l}</option>)}
           </select>
         </label>
-        <label>
-          <span style={{ color: "var(--muted)" }}>Tahun</span>
-          <input type="number" value={year} onChange={(e) => setYear(Number(e.target.value))} className="block mt-1 w-24 px-3 py-2 rounded-lg" style={inputStyle} />
-        </label>
+        {type === "TANGGAL" ? (
+          <>
+            <label>
+              <span style={{ color: "var(--muted)" }}>Dari tanggal</span>
+              <input type="date" value={fromDate} max={toDate} onChange={(e) => e.target.value && setFromDate(e.target.value)} className="block mt-1 px-3 py-2 rounded-lg" style={inputStyle} />
+            </label>
+            <label>
+              <span style={{ color: "var(--muted)" }}>Cut-off (sampai tanggal)</span>
+              <input type="date" value={toDate} min={fromDate} onChange={(e) => e.target.value && setToDate(e.target.value)} className="block mt-1 px-3 py-2 rounded-lg" style={inputStyle} />
+            </label>
+            <span className="self-center max-w-xs" style={{ color: "var(--muted)" }}>Neraca per akhir hari cut-off; PHU, arus kas &amp; perubahan ekuitas untuk rentang tanggal.</span>
+          </>
+        ) : (
+          <label>
+            <span style={{ color: "var(--muted)" }}>Tahun</span>
+            <input type="number" value={year} onChange={(e) => setYear(Number(e.target.value))} className="block mt-1 w-24 px-3 py-2 rounded-lg" style={inputStyle} />
+          </label>
+        )}
         {type === "BULAN" && (
           <label>
             <span style={{ color: "var(--muted)" }}>Bulan</span>
@@ -130,7 +148,7 @@ export default function LaporanKeuanganLengkap({ settings }: { settings: Record<
         </div>
       </div>
 
-      {r && (
+      {r && type !== "TANGGAL" && (
         <div className="card-box rounded-xl p-4 text-xs space-y-1 no-print">
           <div className="font-semibold text-sm">Jadwal laporan wajib {year} (KUK {r.calk.general.kuk}, Permenkop UKM 2/2024)</div>
           <div className="flex flex-wrap gap-2">

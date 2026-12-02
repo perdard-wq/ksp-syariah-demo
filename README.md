@@ -10,9 +10,10 @@ Aplikasi web untuk mengelola koperasi simpan pinjam syariah karyawan satu kantor
 |---|---|
 | **Anggota** | Portal saldo simpanan pokok/wajib/sukarela, pengajuan pinjaman & pembiayaan (dengan batas dan simulasi cicilan), jadwal angsuran, pengajuan pelunasan dipercepat, formulir simpanan sukarela bertanda tangan |
 | **Pengurus** | Alur berjenjang: pengajuan → verifikasi → persetujuan → pencairan (tanpa bisa memproses milik sendiri), surat perjanjian & kuitansi siap cetak, pinjaman kantor, data anggota & impor Excel |
-| **Bendahara** | Rekap potongan gaji bulanan, buku kas (multi-rekening bank syariah/konvensional), rekonsiliasi bank, aset tetap & penyusutan, penyisihan piutang per kolektibilitas, tutup buku & kunci periode, koreksi dengan jurnal balik |
-| **Laporan** | Laporan keuangan lengkap (posisi keuangan, perhitungan hasil usaha anggota/non-anggota, perubahan ekuitas, arus kas metode langsung, dana kebajikan, CALK), laporan SHU dengan penetapan RAT, kartu anggota, ekspor Excel |
-| **Pengawas** | Ringkasan pengawasan dengan temuan otomatis (jurnal tidak seimbang, pemisahan tugas, tunggakan, rekonsiliasi, tenggat laporan) dan audit trail |
+| **Bendahara** | Rekap potongan gaji bulanan, buku kas (multi-rekening bank syariah/konvensional), rekonsiliasi bank, aset tetap & penyusutan, penyisihan piutang per kolektibilitas, tutup buku & kunci periode, hapus buku & pemulihannya, penjualan/pelepasan aset, koreksi dengan jurnal balik |
+| **Laporan** | Laporan keuangan lengkap (posisi keuangan, perhitungan hasil usaha anggota/non-anggota, perubahan ekuitas, arus kas metode langsung, dana kebajikan, CALK), cut-off per tanggal bebas, laporan SHU dengan penetapan RAT (dan pembatalannya), **SHU tertunda** tahun lalu termasuk anggota yang sudah keluar (dasar keputusan RAT atau berita acara yang disetujui Pengawas), kartu anggota, ekspor Excel |
+| **Pelaporan** | Paket pelaporan **ODS Mandiri** (Permenkop UKM 2/2024 Ps 10): keputusan pelaporan, jadwal & status per KUK, paket Excel/JSON siap unggah, daftar kelengkapan, catatan tanda terima |
+| **Pengawas** | Ringkasan pengawasan dengan temuan otomatis (jurnal tidak seimbang, pemisahan tugas, tunggakan, rekonsiliasi, tenggat laporan) persetujuan berita acara SHU tertunda, dan audit trail |
 | **Keamanan** | Akun per anggota (username = NIP), password sementara wajib diganti, kunci akun setelah gagal login, sesi bertanda tangan HMAC, perlindungan CSRF, CSP, audit trail |
 
 Prinsip syariah yang diterapkan: dana sosial & bunga bank konvensional dicatat sebagai **dana kebajikan** (bukan pendapatan), SHU dibagi berdasarkan keputusan Rapat Anggota.

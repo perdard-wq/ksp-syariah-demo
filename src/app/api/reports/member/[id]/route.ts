@@ -139,7 +139,7 @@ export async function GET(req: NextRequest, context: { params: Promise<{ id: str
           l.installments.length > 0
             ? l.installments.map((i) => ({
                 "No Pinjaman": l.loanNumber,
-                Jenis: l.type === "CASH" ? "Tunai" : `Murabahah - ${l.goodsName ?? ""}`,
+                Jenis: l.type === "CASH" ? "Tunai" : `Pembiayaan - ${l.goodsName ?? ""}`,
                 "Status Pinjaman": l.status,
                 "Angsuran Ke": i.installmentNo,
                 "Jatuh Tempo": i.dueDate.toLocaleDateString("id-ID"),

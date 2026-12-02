@@ -9,6 +9,8 @@ import KartuPegawai from "./reports/KartuPegawai";
 import CashAccountSelect from "./CashAccountSelect";
 import LaporanKeuanganLengkap from "./LaporanKeuanganLengkap";
 import TutupBukuTab from "./TutupBukuTab";
+import ShuTertundaTab from "./ShuTertundaTab";
+import OdsTab from "./OdsTab";
 
 interface AccountBalance {
   code: string;
@@ -108,8 +110,9 @@ function Row({ label, value, strong, muted }: { label: string; value: number; st
 }
 
 export default function LaporanTab({ settings, userRoles }: { settings: Record<string, string>; userRoles: AppRole[] }) {
-  const [subTab, setSubTab] = useState<"monthly" | "lengkap" | "tutup" | "potongan" | "simpanan" | "utang" | "shu">("monthly");
+  const [subTab, setSubTab] = useState<"monthly" | "lengkap" | "tutup" | "potongan" | "simpanan" | "utang" | "shu" | "shuTertunda" | "ods">("monthly");
   const canSeeClosing = userRoles.some((r) => ["ADMIN", "KETUA", "WAKIL_KETUA", "BENDAHARA", "PENGAWAS"].includes(r));
+  const canSeeOds = canSeeClosing || userRoles.includes("SEKRETARIS");
   const [period, setPeriod] = useState(getPeriodString());
   const [monthly, setMonthly] = useState<MonthlyReport | null>(null);
   const [members, setMembers] = useState<MemberSimple[]>([]);
@@ -120,6 +123,7 @@ export default function LaporanTab({ settings, userRoles }: { settings: Record<s
   const canFinalizeShu = userRoles.some((r) => ["ADMIN", "KETUA", "BENDAHARA"].includes(r));
   const canPayShu = userRoles.some((r) => ["ADMIN", "BENDAHARA"].includes(r));
   const [shuAcc, setShuAcc] = useState("");
+  const isKetua = userRoles.some((r) => ["ADMIN", "KETUA"].includes(r));
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -198,6 +202,24 @@ export default function LaporanTab({ settings, userRoles }: { settings: Record<s
   }
 
   const shuUnpaid = shu?.status === "DITETAPKAN" ? shu.distribution.filter((d) => d.totalShare > 0 && !d.paidAt) : [];
+  const shuAnyPaid = shu?.status === "DITETAPKAN" && shu.distribution.some((d) => !!d.paidAt);
+
+  async function cancelShuFn() {
+    const reason = prompt(
+      `BATALKAN penetapan SHU ${year}?\n\nJurnal penutup akan dibalik pada tanggal aslinya dan status kembali ke SIMULASI, sehingga SHU dapat ditetapkan ulang. Tercatat di Audit Trail.\n\nAlasan (min. 10 karakter, mis. nomor keputusan RAT perubahan):`,
+      ""
+    );
+    if (!reason) return;
+    setShuMsg(null);
+    const res = await fetch("/api/reports/shu", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "cancel", year, reason }) });
+    const d = await res.json();
+    if (!res.ok) {
+      setShuMsg(d.error || "Gagal membatalkan penetapan SHU");
+      return;
+    }
+    setShu(d);
+    setShuMsg(`Penetapan SHU ${year} dibatalkan (jurnal ${d.cancelResult?.reversedJournal ?? "-"} dibalik). Status kembali SIMULASI.`);
+  }
 
   return (
     <div className="space-y-4">
@@ -225,6 +247,16 @@ export default function LaporanTab({ settings, userRoles }: { settings: Record<s
         <button onClick={() => setSubTab("shu")} className="px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer" style={tabStyle(subTab === "shu")}>
           Laporan SHU Tahunan
         </button>
+        {canSeeClosing && (
+          <button onClick={() => setSubTab("shuTertunda")} className="px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer" style={tabStyle(subTab === "shuTertunda")}>
+            SHU Tertunda
+          </button>
+        )}
+        {canSeeOds && (
+          <button onClick={() => setSubTab("ods")} className="px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer" style={tabStyle(subTab === "ods")}>
+            Pelaporan ODS
+          </button>
+        )}
       </div>
 
       {/* ============================ LAPORAN BULANAN ============================ */}
@@ -398,6 +430,8 @@ export default function LaporanTab({ settings, userRoles }: { settings: Record<s
       {/* ============================ DAFTAR POTONGAN & KARTU PEGAWAI ============================ */}
       {subTab === "lengkap" && <LaporanKeuanganLengkap settings={settings} />}
       {subTab === "tutup" && canSeeClosing && <TutupBukuTab userRoles={userRoles} />}
+      {subTab === "shuTertunda" && canSeeClosing && <ShuTertundaTab userRoles={userRoles} />}
+      {subTab === "ods" && canSeeOds && <OdsTab userRoles={userRoles} />}
       {subTab === "potongan" && <DaftarPotongan settings={settings} defaultPeriod={getPeriodString()} />}
       {subTab === "simpanan" && members.length > 0 && <KartuPegawai kind="simpanan" settings={settings} members={members} />}
       {subTab === "utang" && members.length > 0 && <KartuPegawai kind="utang" settings={settings} members={members} />}
@@ -439,6 +473,11 @@ export default function LaporanTab({ settings, userRoles }: { settings: Record<s
               {canFinalizeShu && shu?.status === "SIMULASI" && (
                 <button onClick={finalizeShu} className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer" style={{ backgroundColor: "var(--accent)", color: "#0B1B3F" }}>
                   Tetapkan &amp; Bukukan SHU
+                </button>
+              )}
+              {isKetua && shu?.status === "DITETAPKAN" && !shuAnyPaid && (
+                <button onClick={cancelShuFn} className="px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer surface-box" style={{ color: "var(--error)" }}>
+                  Batalkan Penetapan
                 </button>
               )}
               {canPayShu && shuUnpaid.length > 0 && (

@@ -91,9 +91,9 @@ export default function DaftarPotongan({ settings, defaultPeriod }: { settings: 
                   <th className="py-2 px-2">Unit / Jabatan</th>
                   <th className={th}>Simp. Wajib</th>
                   <th className={th}>Simp. Sukarela</th>
-                  <th className={th}>Cicilan Pribadi</th>
-                  <th className={th}>Cicilan Barang</th>
-                  <th className={th}>Admin Barang</th>
+                  <th className={th}>Cicilan Pinjaman</th>
+                  <th className={th}>Cicilan Pembiayaan</th>
+                  <th className={th}>Jasa Pembiayaan</th>
                   <th className={th}>Total Potongan</th>
                 </tr>
               </thead>

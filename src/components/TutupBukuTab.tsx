@@ -16,6 +16,7 @@ interface ClosingData {
     rows: Array<{ kind: string; id: string; loanNumber: string; borrower: string; type: string; remaining: number; daysOverdue: number; kol: string; kolLabel: string; rate: number; allowance: number }>;
   };
   assets: Array<{ id: string; name: string; acquiredAt: string; cost: number; usefulLifeMonths: number; accumulated: number; bookValue: number; monthly: number; pendingForPeriod: number }>;
+  writtenOff: Array<{ id: string; loanNumber: string; type: string; writtenOffAt: string; writtenOffAmount: number; recoveredAmount: number; member: { memberNumber: string; fullName: string } }>;
 }
 
 const prevPeriod = () => {
@@ -200,7 +201,7 @@ export default function TutupBukuTab({ userRoles }: { userRoles: AppRole[] }) {
           ) : (
             <table className="w-full">
               <thead className="surface-box">
-                <tr><th className="py-2 px-2.5 text-left">Aset</th><th className="text-left px-2.5">Perolehan</th><th className="text-right px-2.5">Harga</th><th className="text-right px-2.5">Masa manfaat</th><th className="text-right px-2.5">Per bulan</th><th className="text-right px-2.5">Akum. penyusutan</th><th className="text-right px-2.5">Nilai buku</th></tr>
+                <tr><th className="py-2 px-2.5 text-left">Aset</th><th className="text-left px-2.5">Perolehan</th><th className="text-right px-2.5">Harga</th><th className="text-right px-2.5">Masa manfaat</th><th className="text-right px-2.5">Per bulan</th><th className="text-right px-2.5">Akum. penyusutan</th><th className="text-right px-2.5">Nilai buku</th>{isBendahara && <th className="text-right px-2.5">Aksi</th>}</tr>
               </thead>
               <tbody className="divide-y" style={{ borderColor: "var(--border)" }}>
                 {d.assets.map((a) => (
@@ -212,11 +213,81 @@ export default function TutupBukuTab({ userRoles }: { userRoles: AppRole[] }) {
                     <td className="text-right px-2.5 tabular-nums">{formatRupiah(a.monthly)}</td>
                     <td className="text-right px-2.5 tabular-nums">{formatRupiah(a.accumulated)}</td>
                     <td className="text-right px-2.5 tabular-nums font-semibold">{formatRupiah(a.bookValue)}</td>
+                    {isBendahara && (
+                      <td className="text-right px-2.5">
+                        <button
+                          disabled={busy}
+                          onClick={() => {
+                            const price = prompt(`Jual / lepas aset "${a.name}" (nilai buku ${formatRupiah(a.bookValue)}).\n\nHarga jual (Rp). Isi 0 bila dihapus karena rusak/hilang:`, "0");
+                            if (price === null) return;
+                            const n = Number(price.replace(/[^\d]/g, ""));
+                            const note = prompt("Keterangan (mis. dijual kepada siapa, atau rusak/hilang & berita acaranya):", "");
+                            if (!note) return;
+                            act({ action: "disposeAsset", assetId: a.id, price: n, note }, (r) => {
+                              const g = Number(r.gain);
+                              return `Aset dilepas. ${g > 0 ? `Keuntungan ${formatRupiah(g)}` : g < 0 ? `Kerugian ${formatRupiah(-g)}` : "Tanpa laba/rugi"} dibandingkan nilai buku ${formatRupiah(Number(r.bookValue))}.`;
+                            });
+                          }}
+                          className="px-2 py-0.5 rounded text-[11px] surface-box cursor-pointer"
+                        >
+                          Jual/Lepas
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
             </table>
           )}
+        </div>
+      )}
+
+      {d && d.writtenOff.length > 0 && (
+        <div className="card-box rounded-xl p-5 space-y-3 text-xs overflow-x-auto">
+          <h3 className="font-semibold text-sm">Pinjaman Dihapus Buku &amp; Pemulihan</h3>
+          <p style={{ color: "var(--muted)" }}>Hak tagih tetap ada. Bila peminjam membayar, catat di sini sebagai pendapatan pemulihan (akun 4105); piutang tidak dihidupkan kembali.</p>
+          <table className="w-full">
+            <thead className="surface-box">
+              <tr><th className="py-2 px-2.5 text-left">Pinjaman</th><th className="text-left px-2.5">Peminjam</th><th className="text-left px-2.5">Dihapus</th><th className="text-right px-2.5">Dihapus buku</th><th className="text-right px-2.5">Sudah pulih</th><th className="text-right px-2.5">Sisa tagihan</th>{isBendahara && <th className="text-right px-2.5">Aksi</th>}</tr>
+            </thead>
+            <tbody className="divide-y" style={{ borderColor: "var(--border)" }}>
+              {d.writtenOff.map((w) => {
+                const sisa = w.writtenOffAmount - w.recoveredAmount;
+                return (
+                  <tr key={w.id}>
+                    <td className="py-1.5 px-2.5">{w.loanNumber} • {w.type === "CASH" ? "Pinjaman" : "Pembiayaan"}</td>
+                    <td className="px-2.5">{w.member.memberNumber} — {w.member.fullName}</td>
+                    <td className="px-2.5">{formatDateId(w.writtenOffAt)}</td>
+                    <td className="text-right px-2.5 tabular-nums">{formatRupiah(w.writtenOffAmount)}</td>
+                    <td className="text-right px-2.5 tabular-nums" style={{ color: "var(--success)" }}>{formatRupiah(w.recoveredAmount)}</td>
+                    <td className="text-right px-2.5 tabular-nums font-semibold">{formatRupiah(sisa)}</td>
+                    {isBendahara && (
+                      <td className="text-right px-2.5">
+                        {sisa > 0 ? (
+                          <button
+                            disabled={busy}
+                            onClick={() => {
+                              const amt = prompt(`Terima pembayaran atas ${w.loanNumber} (sisa tagihan ${formatRupiah(sisa)}).\n\nNominal diterima (Rp):`, String(sisa));
+                              if (amt === null) return;
+                              const amount = Number(amt.replace(/[^\d]/g, ""));
+                              const tunai = confirm("Diterima TUNAI? (OK = tunai, Batal = transfer)");
+                              const referenceNo = prompt(tunai ? "No. kuitansi (opsional):" : "No. bukti transfer (wajib):", "") ?? "";
+                              act({ action: "recover", loanId: w.id, amount, method: tunai ? "TUNAI" : "TRANSFER", referenceNo }, (r) => `Pemulihan ${formatRupiah(amount)} dicatat. Sisa tagihan ${formatRupiah(Number(r.remaining))}.`);
+                            }}
+                            className="px-2 py-0.5 rounded text-[11px] surface-box cursor-pointer"
+                          >
+                            Terima Pemulihan
+                          </button>
+                        ) : (
+                          <span style={{ color: "var(--success)" }}>Lunas dipulihkan</span>
+                        )}
+                      </td>
+                    )}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
 

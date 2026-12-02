@@ -318,7 +318,7 @@ export default function PortalAnggotaTab({
       </div>
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
         <StatCard icon={PiggyBank} label="Total Simpanan" value={formatRupiah(totalSaving)} sub="Pokok + Wajib + Sukarela" />
         <StatCard icon={HandCoins} tone="info" label="Sisa Pinjaman" value={formatRupiah(activeCashRemaining)} sub={`Plafon efektif ${formatRupiah(plafon?.effectivePlafon ?? 0)}`} />
         <StatCard
@@ -344,13 +344,13 @@ export default function PortalAnggotaTab({
       </div>
 
       {/* Savings Breakdown */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+      <div className="grid grid-cols-3 gap-2 md:gap-3">
         {["POKOK", "WAJIB", "SUKARELA"].map((t) => {
           const acc = savings.find((s) => s.type === t);
           return (
-            <div key={t} className="surface-box rounded-xl p-3.5 flex items-center justify-between text-xs">
-              <span className="font-semibold">Simpanan {t.charAt(0) + t.slice(1).toLowerCase()}</span>
-              <span className="font-bold text-sm tabular-nums">{formatRupiah(acc?.balance ?? 0)}</span>
+            <div key={t} className="surface-box rounded-xl p-2.5 md:p-3.5 flex flex-col md:flex-row md:items-center md:justify-between gap-0.5 text-xs">
+              <span className="font-semibold"><span className="hidden md:inline">Simpanan </span>{t.charAt(0) + t.slice(1).toLowerCase()}</span>
+              <span className="font-bold text-[13px] md:text-sm tabular-nums">{formatRupiah(acc?.balance ?? 0)}</span>
             </div>
           );
         })}
@@ -358,7 +358,7 @@ export default function PortalAnggotaTab({
 
       {/* Loan Application + Active Loans */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
-        <form onSubmit={handleSubmit} className="lg:col-span-3 card-box rounded-xl p-5 space-y-4">
+        <form onSubmit={handleSubmit} className="order-2 lg:order-1 lg:col-span-3 card-box rounded-xl p-4 md:p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3" style={{ borderBottom: "1px solid var(--border)" }}>
             <div>
               <h2 className="font-semibold text-sm">
@@ -634,7 +634,7 @@ export default function PortalAnggotaTab({
         </form>
 
         {/* Active & Recent Loans */}
-        <div className="lg:col-span-2 card-box rounded-xl p-5 space-y-3">
+        <div className="order-1 lg:order-2 lg:col-span-2 card-box rounded-xl p-4 md:p-5 space-y-3">
           <h2 className="font-semibold text-sm pb-3" style={{ borderBottom: "1px solid var(--border)" }}>
             Pinjaman &amp; Angsuran Saya ({loans.length})
           </h2>
@@ -653,7 +653,7 @@ export default function PortalAnggotaTab({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold">
-                      {l.loanNumber} ({l.type === "CASH" ? "Pribadi" : l.goodsName || "Barang"})
+                      {l.loanNumber} ({l.type === "CASH" ? "Pinjaman" : `Pembiayaan: ${l.goodsName || "barang"}`})
                     </span>
                     <span
                       className="text-[11px] px-2 py-0.5 rounded-full font-medium"

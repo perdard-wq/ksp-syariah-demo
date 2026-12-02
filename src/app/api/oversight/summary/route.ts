@@ -65,6 +65,7 @@ export async function GET() {
 
   // Rekonsiliasi buku pembantu (kartu anggota / daftar pinjaman) vs buku besar
   const shuUnpaid = await prisma.shuMemberShare.aggregate({ where: { paidAt: null }, _sum: { totalShare: true } });
+  const shuArrearOpen = await prisma.shuArrear.aggregate({ where: { status: "BELUM", batch: { approvalStatus: "DISETUJUI" } }, _sum: { amount: true } });
   const accName = (code: string) => accounts.find((a) => a.code === code)?.name ?? code;
   const sumLoans = (t: string) => loans.filter((l) => l.type === t).reduce((s, l) => s + l.remainingPrincipal, 0);
   const reconciliation = [
@@ -74,7 +75,7 @@ export async function GET() {
     { code: "1201", subledger: "Sisa pinjaman (uang) aktif", sub: sumLoans("CASH") },
     { code: "1202", subledger: "Sisa pembiayaan (barang) aktif", sub: sumLoans("GOODS") },
     { code: "1203", subledger: "Sisa pinjaman kantor aktif", sub: officeLoans.reduce((s, o) => s + o.remainingAmount, 0) },
-    { code: "2104", subledger: "SHU anggota belum dibayar", sub: shuUnpaid._sum.totalShare ?? 0 },
+    { code: "2104", subledger: "SHU anggota belum dibayar (termasuk SHU tertunda)", sub: (shuUnpaid._sum.totalShare ?? 0) + (shuArrearOpen._sum.amount ?? 0) },
   ].map((r) => ({ ...r, account: accName(r.code), ledger: gl.get(r.code) ?? 0, diff: (gl.get(r.code) ?? 0) - r.sub }));
   const unreconciled = reconciliation.filter((r) => r.diff !== 0);
 
