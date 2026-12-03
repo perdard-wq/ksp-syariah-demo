@@ -12,6 +12,8 @@ type Prefs = { logo: boolean; stamp: boolean };
 type Snap = { info: Info | null; prefs: Prefs };
 
 const PREF_KEY = "ksp-doc-branding";
+/** <img src> tidak melewati fetch yang sudah diberi awalan sub-path, jadi tambahkan manual. */
+export const BASE = (process.env.NEXT_PUBLIC_BASE_PATH || "").replace(/\/+$/, "");
 let snap: Snap = { info: null, prefs: { logo: true, stamp: true } };
 let loading: Promise<void> | null = null;
 let prefsLoaded = false;
@@ -70,8 +72,8 @@ export function useDocBranding() {
     hasLogo,
     hasStamp,
     prefs: s.prefs,
-    logoUrl: hasLogo && s.prefs.logo ? `/api/branding/logo?v=${s.info!.logo.v}` : null,
-    stampUrl: hasStamp && s.prefs.stamp ? `/api/branding/stempel?v=${s.info!.stempel.v}` : null,
+    logoUrl: hasLogo && s.prefs.logo ? `${BASE}/api/branding/logo?v=${s.info!.logo.v}` : null,
+    stampUrl: hasStamp && s.prefs.stamp ? `${BASE}/api/branding/stempel?v=${s.info!.stempel.v}` : null,
   };
 }
 

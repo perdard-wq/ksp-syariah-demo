@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ImagePlus, Stamp, Trash2 } from "lucide-react";
-import { BrandingToggles, refreshBranding, useDocBranding } from "./DocBranding";
+import { BASE, BrandingToggles, refreshBranding, useDocBranding } from "./DocBranding";
 
 /** Kartu Pengaturan: unggah logo koperasi & stempel (PNG/JPG ≤ 1 MB). Hanya Ketua/Sekretaris yang dapat mengubah. */
 export default function BrandingSettings({ canEdit }: { canEdit: boolean }) {
@@ -41,7 +41,7 @@ export default function BrandingSettings({ canEdit }: { canEdit: boolean }) {
 
   const slot = (kind: "logo" | "stempel", title: string, hint: string, Icon: typeof Stamp) => {
     const exists = kind === "logo" ? b.hasLogo : b.hasStamp;
-    const url = exists ? `/api/branding/${kind}?t=${busy === null ? "1" : "0"}` : null;
+    const url = exists ? `${BASE}/api/branding/${kind}?t=${busy === null ? "1" : "0"}` : null;
     return (
       <div className="surface-box rounded-xl p-4 flex gap-4 items-center">
         <div className="w-24 h-24 rounded-lg flex items-center justify-center shrink-0" style={{ background: "repeating-conic-gradient(#eef2f7 0% 25%, #fff 0% 50%) 50% / 14px 14px", border: "1px solid var(--border)" }}>
