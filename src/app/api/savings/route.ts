@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { getSessionUser, hasAnyRole } from "@/lib/auth";
+import { getSessionUser, hasAnyRole, canView } from "@/lib/auth";
 import { errorResponse } from "@/lib/api";
 import { recordSavingTransaction } from "@/lib/services/ledger";
 
@@ -10,7 +10,7 @@ export async function GET(req: NextRequest) {
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const memberIdParam = req.nextUrl.searchParams.get("memberId");
-  const isOfficer = hasAnyRole(user, ["ADMIN", "BENDAHARA", "SEKRETARIS", "PENGAWAS"]);
+  const isOfficer = canView(user, ["BENDAHARA", "SEKRETARIS", "PENGAWAS"]);
   const targetMemberId = isOfficer && memberIdParam ? memberIdParam : user.memberId;
 
   if (!targetMemberId) {

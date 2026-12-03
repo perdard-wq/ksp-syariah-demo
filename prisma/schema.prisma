@@ -128,12 +128,16 @@ model User {
   failedLoginCount Int          @default(0)
   lockedUntil   DateTime?
   lastLoginAt   DateTime?
+  privacyNoticeVersion String?  // versi pemberitahuan privasi (UU PDP) yang sudah dibaca & disetujui
+  privacyAckAt  DateTime?
   isActive      Boolean        @default(true)
   memberId      String?        @unique
   member        Member?        @relation(fields: [memberId], references: [id])
   roles         UserRole[]
   notifications Notification[]
   auditLogs     AuditLog[]
+  delegationsGiven    ApprovalDelegation[] @relation("DelegFrom")
+  delegationsReceived ApprovalDelegation[] @relation("DelegTo")
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
 }
@@ -313,6 +317,9 @@ model Loan {
   verifiedAt              DateTime?
   approvedById            String?
   approvedAt              DateTime?
+  verifiedOnBehalf        String?   // "a.n. <jabatan> (<nama>) - Kuasa <nomor>" bila diproses penerima kuasa
+  approvedOnBehalf        String?
+  disbursedOnBehalf       String?
   disbursedById           String?
   disbursedAt             DateTime?
   businessUnit            BusinessUnit      @relation(fields: [businessUnitId], references: [id])
@@ -478,6 +485,8 @@ model OfficeLoan {
   appliedById     String?
   approvedById    String?
   approvedAt      DateTime?
+  approvedOnBehalf  String?
+  disbursedOnBehalf String?
   disbursedById   String?
   disbursedAt     DateTime?
   settledAt       DateTime?
@@ -583,4 +592,31 @@ model OdsDecision {
   isActive      Boolean  @default(true)
   recordedById  String
   createdAt     DateTime @default(now())
+}
+
+/// Kuasa persetujuan: pejabat (Ketua/Wakil/Sekretaris/Bendahara/Verifikatur) yang berhalangan
+/// melimpahkan kewenangan jabatannya kepada pengurus lain untuk jangka waktu tertentu (maks. 30 hari).
+/// Status: MENUNGGU (diajukan penerima, menunggu persetujuan pemberi) | AKTIF | DITOLAK | DICABUT
+model ApprovalDelegation {
+  id            String    @id @default(cuid())
+  number        String    @unique
+  fromUserId    String
+  toUserId      String
+  role          String
+  startDate     DateTime
+  endDate       DateTime
+  reason        String
+  status        String    @default("MENUNGGU")
+  requestedById String
+  decidedById   String?
+  decidedAt     DateTime?
+  decisionNote  String?
+  revokedById   String?
+  revokedAt     DateTime?
+  createdAt     DateTime  @default(now())
+  fromUser      User      @relation("DelegFrom", fields: [fromUserId], references: [id])
+  toUser        User      @relation("DelegTo", fields: [toUserId], references: [id])
+
+  @@index([toUserId, status])
+  @@index([fromUserId, status])
 }

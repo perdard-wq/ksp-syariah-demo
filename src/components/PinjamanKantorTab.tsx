@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { formatDateId, formatRupiah } from "@/lib/format";
 import type { AppRole } from "@/lib/roles";
 import KopSurat, { TandaTangan } from "./KopSurat";
+import { BrandingToggles } from "./DocBranding";
 
 interface Payment {
   id: string;
@@ -29,6 +30,8 @@ interface OfficeLoan {
   disbursedAt: string | null;
   settledAt: string | null;
   appliedById: string | null;
+  approvedOnBehalf?: string | null;
+  disbursedOnBehalf?: string | null;
   payments: Payment[];
 }
 
@@ -58,7 +61,7 @@ export default function PinjamanKantorTab({ userRoles, userId, settings }: { use
   const [payDate, setPayDate] = useState(today());
   const [payNote, setPayNote] = useState("");
 
-  const has = (r: AppRole[]) => userRoles.includes("ADMIN") || userRoles.some((x) => r.includes(x));
+  const has = (r: AppRole[]) => userRoles.some((x) => r.includes(x));
   const canApply = has(["SEKRETARIS", "BENDAHARA", "KETUA", "WAKIL_KETUA"]);
   const canApprove = has(["KETUA", "WAKIL_KETUA"]);
   const isBendahara = has(["BENDAHARA"]);
@@ -261,7 +264,8 @@ export default function PinjamanKantorTab({ userRoles, userId, settings }: { use
           <KopSurat settings={settings} title="Kartu Pinjaman Kantor" subtitle={`${selected.loanNumber} — ${selected.officeUnit}`} />
           <div className="flex flex-wrap items-center justify-between gap-2 no-print">
             <h3 className="font-semibold text-sm">Kartu {selected.loanNumber} — {selected.officeUnit}</h3>
-            <div className="flex gap-2">
+            <div className="flex items-center gap-2">
+              <BrandingToggles />
               <button onClick={() => window.print()} className="px-3 py-1.5 rounded-lg font-medium cursor-pointer" style={{ backgroundColor: "var(--primary)", color: "var(--primary-fg)" }}>Cetak / PDF</button>
               <button onClick={() => setSelected(null)} className="px-3 py-1.5 rounded-lg font-medium cursor-pointer surface-box">Tutup</button>
             </div>
@@ -327,7 +331,8 @@ export default function PinjamanKantorTab({ userRoles, userId, settings }: { use
               {payAmount > selected.remainingAmount && <span role="alert" style={{ color: "var(--error)" }}>Melebihi sisa {formatRupiah(selected.remainingAmount)}</span>}
             </div>
           )}
-          <TandaTangan leftRole="Penanggung Jawab Unit" rightRole="Bendahara" />
+          <TandaTangan leftRole="Penanggung Jawab Unit" rightRole="Bendahara" rightOnBehalf={selected.disbursedOnBehalf} />
+          {selected.approvedOnBehalf && <p className="print-only text-[10px]">Disetujui {selected.approvedOnBehalf}</p>}
         </div>
       )}
     </div>

@@ -2,10 +2,10 @@ import crypto from "crypto";
 import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
 import { prisma } from "./prisma";
-import type { AppRole, SessionUser } from "./roles";
+import type { AppRole, DelegatedRole, SessionUser } from "./roles";
 
 export type { AppRole, SessionUser } from "./roles";
-export { hasAnyRole } from "./roles";
+export { canView, hasAnyRole, hasOwnRole, isReviewer, onBehalfNote } from "./roles";
 
 export const SESSION_COOKIE_NAME = "ksp_session";
 export const SESSION_HOURS = 12;
@@ -94,12 +94,37 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   const user = await prisma.user.findUnique({ where: { id: parsed.userId }, include: { roles: true } });
   if (!user || !user.isActive || user.sessionVersion !== parsed.version) return null;
 
+  const own = user.mustChangePassword ? [] : user.roles.map((r) => r.role as AppRole);
+  const delegated = user.mustChangePassword ? [] : await activeDelegations(user.id, own);
   return {
     id: user.id,
     username: user.username,
     fullName: user.fullName,
     memberId: user.mustChangePassword ? null : user.memberId,
-    roles: user.mustChangePassword ? [] : user.roles.map((r) => r.role as AppRole),
+    roles: [...own, ...delegated.map((d) => d.role)],
     mustChangePassword: user.mustChangePassword,
+    delegated,
   };
+}
+
+/**
+ * Kuasa aktif untuk penerima: status AKTIF, hari ini di dalam masa berlaku, pemberi kuasa masih aktif
+ * dan masih memegang jabatan tsb. Penerima ADMIN/PENGAWAS tidak pernah memperoleh kuasa (pemisahan tugas).
+ */
+async function activeDelegations(userId: string, own: AppRole[]): Promise<DelegatedRole[]> {
+  if (own.includes("ADMIN") || own.includes("PENGAWAS")) return [];
+  const now = new Date();
+  const rows = await prisma.approvalDelegation.findMany({
+    where: { toUserId: userId, status: "AKTIF", startDate: { lte: now }, endDate: { gte: now } },
+    include: { fromUser: { select: { fullName: true, isActive: true, roles: { select: { role: true } } } } },
+    orderBy: { startDate: "asc" },
+  });
+  const out: DelegatedRole[] = [];
+  for (const r of rows) {
+    const role = r.role as AppRole;
+    if (own.includes(role) || out.some((o) => o.role === role)) continue;
+    if (!r.fromUser.isActive || !r.fromUser.roles.some((x) => x.role === role)) continue;
+    out.push({ id: r.id, number: r.number, role, fromUserId: r.fromUserId, fromName: r.fromUser.fullName, endDate: r.endDate.toISOString() });
+  }
+  return out;
 }

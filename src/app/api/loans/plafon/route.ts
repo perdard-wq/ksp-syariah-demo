@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSessionUser, hasAnyRole } from "@/lib/auth";
+import { getSessionUser, canView } from "@/lib/auth";
 import { errorResponse } from "@/lib/api";
 import { getLoanEligibility } from "@/lib/services/plafon";
 
@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
 
   const requested = req.nextUrl.searchParams.get("memberId");
   const memberId =
-    requested && hasAnyRole(user, ["SEKRETARIS", "VERIFIKATUR", "KETUA", "WAKIL_KETUA", "BENDAHARA", "PENGAWAS"])
+    requested && canView(user, ["SEKRETARIS", "VERIFIKATUR", "KETUA", "WAKIL_KETUA", "BENDAHARA", "PENGAWAS"])
       ? requested
       : user.memberId;
   if (!memberId) return NextResponse.json({ error: "Akun tidak terhubung dengan data anggota" }, { status: 400 });

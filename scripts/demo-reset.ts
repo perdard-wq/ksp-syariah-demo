@@ -36,6 +36,7 @@ async function main() {
   run("npx prisma migrate deploy");
   run("npx tsx prisma/seed.ts --with-demo-members");
   run("npx tsx prisma/seed-demo-sep-nov.ts");
+  run("npx tsx prisma/seed-demo-extra.ts");
 
   // Akun demo tidak wajib ganti password; identitas koperasi generik
   db = new PrismaClient();

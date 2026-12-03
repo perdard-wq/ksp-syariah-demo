@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import * as XLSX from "xlsx";
 import { prisma } from "@/lib/prisma";
-import { getSessionUser, hasAnyRole } from "@/lib/auth";
+import { getSessionUser, canView } from "@/lib/auth";
 
 interface Bal {
   code: string;
@@ -15,7 +15,7 @@ interface Bal {
 
 export async function GET(req: NextRequest) {
   const user = await getSessionUser();
-  if (!hasAnyRole(user, ["BENDAHARA", "KETUA", "WAKIL_KETUA", "PENGAWAS", "SEKRETARIS", "VERIFIKATUR"])) {
+  if (!canView(user, ["BENDAHARA", "KETUA", "WAKIL_KETUA", "PENGAWAS", "SEKRETARIS", "VERIFIKATUR"])) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

@@ -72,8 +72,8 @@ export default function AnggotaSimpananTab({ userRoles }: { userRoles: AppRole[]
   const [importItems, setImportItems] = useState<Array<Record<string, string | number>>>([]);
   const [importing, setImporting] = useState(false);
 
-  const canManageMembers = userRoles.includes("SEKRETARIS") || userRoles.includes("ADMIN");
-  const canManageSavings = userRoles.includes("BENDAHARA") || userRoles.includes("ADMIN");
+  const canManageMembers = userRoles.includes("SEKRETARIS");
+  const canManageSavings = userRoles.includes("BENDAHARA");
 
   async function loadMembers() {
     const res = await fetch("/api/members");

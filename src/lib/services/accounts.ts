@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { generateTempPassword, hashPassword } from "../auth";
 import { logAudit } from "../audit";
-import { hasAnyRole, type AppRole, type SessionUser } from "../roles";
+import { ADMIN_INCOMPATIBLE, hasOwnRole as hasAnyRole, type AppRole, type SessionUser } from "../roles";
 import { badRequest, forbidden, notFound } from "./errors";
 
 type Tx = Prisma.TransactionClient;
@@ -17,7 +17,7 @@ const audit = (tx: Tx, actor: SessionUser, action: string, entityId: string | nu
  * Password sementara hanya dikembalikan sekali (tidak disimpan dalam bentuk asli).
  */
 export async function bulkCreateMemberAccounts(tx: Tx, actor: SessionUser, memberIds?: string[]) {
-  if (!hasAnyRole(actor, ["SEKRETARIS"])) throw forbidden("Hanya Admin/Sekretaris yang dapat membuat akun");
+  if (!hasAnyRole(actor, ["SEKRETARIS", "ADMIN"])) throw forbidden("Hanya Admin/Sekretaris yang dapat membuat akun");
   const members = await tx.member.findMany({
     where: {
       status: { not: "INACTIVE" },
@@ -54,7 +54,7 @@ export async function bulkCreateMemberAccounts(tx: Tx, actor: SessionUser, membe
 export type AccountAction = "RESET_PASSWORD" | "UNLOCK" | "DEACTIVATE" | "ACTIVATE" | "SET_ROLES";
 
 export async function accountAction(tx: Tx, actor: SessionUser, userId: string, action: AccountAction, roles?: string[]) {
-  if (!hasAnyRole(actor, ["SEKRETARIS"])) throw forbidden("Hanya Admin/Sekretaris yang dapat mengelola akun");
+  if (!hasAnyRole(actor, ["SEKRETARIS", "ADMIN"])) throw forbidden("Hanya Admin/Sekretaris yang dapat mengelola akun");
   const target = await tx.user.findUnique({ where: { id: userId }, include: { roles: true } });
   if (!target) throw notFound("Akun tidak ditemukan");
   const targetIsAdmin = target.roles.some((r) => r.role === "ADMIN");
@@ -91,6 +91,10 @@ export async function accountAction(tx: Tx, actor: SessionUser, userId: string, 
   const list = [...new Set(roles ?? [])];
   if (list.some((r) => !ASSIGNABLE_ROLES.includes(r as AppRole))) throw badRequest("Peran tidak dikenal");
   if (target.id === actor.id && !list.includes("ADMIN")) throw badRequest("Tidak dapat mencabut peran Admin dari akun sendiri");
+  if (list.includes("ADMIN") && list.some((r) => ADMIN_INCOMPATIBLE.includes(r as AppRole))) {
+    throw badRequest("Pemisahan tugas: peran Admin tidak boleh digabung dengan peran pengurus/pengawas. Gunakan akun terpisah.");
+  }
+  if (target.id === actor.id && list.some((r) => r !== "ADMIN" && r !== "ANGGOTA")) throw badRequest("Tidak dapat memberi peran pengurus kepada akun sendiri");
   if (target.memberId && !list.includes("ANGGOTA")) list.push("ANGGOTA");
   if (list.length === 0) throw badRequest("Minimal satu peran");
   const before = target.roles.map((r) => r.role);

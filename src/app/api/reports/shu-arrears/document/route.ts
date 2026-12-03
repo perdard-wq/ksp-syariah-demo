@@ -2,7 +2,7 @@ import { promises as fs } from "fs";
 import path from "path";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSessionUser, hasAnyRole } from "@/lib/auth";
+import { getSessionUser, hasAnyRole, canView } from "@/lib/auth";
 import { logAudit } from "@/lib/audit";
 import { demoBlocked } from "@/lib/demo";
 
@@ -24,7 +24,7 @@ function stored(name: string | null | undefined) {
 /** GET /api/reports/shu-arrears/document?year=2024 */
 export async function GET(req: NextRequest) {
   const user = await getSessionUser();
-  if (!hasAnyRole(user, [...VIEW_ROLES])) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!canView(user, [...VIEW_ROLES])) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const year = Number(req.nextUrl.searchParams.get("year"));
   const b = Number.isInteger(year) ? await prisma.shuArrearBatch.findUnique({ where: { year } }) : null;
   const file = stored(b?.documentFile);

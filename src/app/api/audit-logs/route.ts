@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import * as XLSX from "xlsx";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { getSessionUser, hasAnyRole } from "@/lib/auth";
+import { getSessionUser, canView } from "@/lib/auth";
 
 /**
  * GET /api/audit-logs?q=&action=&userId=&from=YYYY-MM-DD&to=YYYY-MM-DD&page=1[&format=xlsx]
@@ -10,7 +10,7 @@ import { getSessionUser, hasAnyRole } from "@/lib/auth";
  */
 export async function GET(req: NextRequest) {
   const user = await getSessionUser();
-  if (!hasAnyRole(user, ["PENGAWAS", "KETUA"])) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!canView(user, ["PENGAWAS", "KETUA", "ADMIN"])) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const sp = req.nextUrl.searchParams;
   const q = sp.get("q")?.trim();

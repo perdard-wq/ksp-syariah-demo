@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { getSessionUser, hasAnyRole } from "@/lib/auth";
+import { getSessionUser, hasOwnRole } from "@/lib/auth";
 import { errorResponse } from "@/lib/api";
 import { accountAction } from "@/lib/services/accounts";
 import { demoBlocked } from "@/lib/demo";
@@ -16,7 +16,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
   const demo = demoBlocked("Pengelolaan akun");
   if (demo) return demo;
   const user = await getSessionUser();
-  if (!user || !hasAnyRole(user, ["SEKRETARIS"])) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!user || !hasOwnRole(user, ["SEKRETARIS", "ADMIN"])) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await context.params;
   const parsed = schema.safeParse(await req.json());
   if (!parsed.success) return NextResponse.json({ error: "Aksi tidak valid" }, { status: 400 });

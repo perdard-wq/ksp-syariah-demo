@@ -1,15 +1,19 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSessionUser, hasAnyRole } from "@/lib/auth";
+import { getSessionUser, hasOwnRole } from "@/lib/auth";
 import { demoBlocked } from "@/lib/demo";
+import { backupKey, encryptBackup } from "@/lib/backupCrypto";
 
 export async function GET() {
   const demo = demoBlocked("Unduh backup");
   if (demo) return demo;
   const user = await getSessionUser();
-  if (!hasAnyRole(user, ["ADMIN", "KETUA", "SEKRETARIS", "BENDAHARA", "PENGAWAS"])) {
+  if (!hasOwnRole(user, ["ADMIN", "KETUA"])) { // jabatan sendiri, bukan dari kuasa
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+  // Unduhan selalu terenkripsi (UU PDP): tanpa BACKUP_KEY di server, unduhan ditolak
+  const key = backupKey();
+  if (!key) return NextResponse.json({ error: "BACKUP_KEY belum diatur di .env server; unduhan backup dinonaktifkan" }, { status: 400 });
   // Unduhan berisi data pribadi seluruh anggota → selalu dicatat di audit trail
   await prisma.auditLog.create({ data: { userId: user!.id, role: user!.roles.join(","), action: "DOWNLOAD_BACKUP_JSON", entityType: "Backup" } });
 
@@ -62,10 +66,12 @@ export async function GET() {
     note: "Backup JSON ini untuk arsip/inspeksi. Untuk restore penuh gunakan pg_dump (scripts/backup-db.*).",
   };
 
-  return new NextResponse(JSON.stringify(payload, null, 2), {
+  const enc = encryptBackup(Buffer.from(JSON.stringify(payload, null, 2), "utf8"), key);
+  return new NextResponse(new Uint8Array(enc), {
     headers: {
-      "Content-Type": "application/json",
-      "Content-Disposition": `attachment; filename="Backup_KSP_Syariah_${new Date().toISOString().slice(0, 10)}.json"`,
+      "Content-Type": "application/octet-stream",
+      "Content-Disposition": `attachment; filename="Backup_KSP_Syariah_${new Date().toISOString().slice(0, 10)}.json.enc"`,
+      "Cache-Control": "no-store",
     },
   });
 }

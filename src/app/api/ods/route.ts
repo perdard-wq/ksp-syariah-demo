@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import * as XLSX from "xlsx";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { getSessionUser, hasAnyRole } from "@/lib/auth";
+import { getSessionUser, hasAnyRole, canView } from "@/lib/auth";
 import { errorResponse } from "@/lib/api";
 import { LONG_TX } from "@/lib/services/errors";
 import {
@@ -27,7 +27,7 @@ const VIEW = ["BENDAHARA", "KETUA", "WAKIL_KETUA", "PENGAWAS", "SEKRETARIS"] as 
  */
 export async function GET(req: NextRequest) {
   const user = await getSessionUser();
-  if (!hasAnyRole(user, [...VIEW])) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!canView(user, [...VIEW])) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const sp = req.nextUrl.searchParams;
   const year = Number(sp.get("year") ?? new Date().getFullYear());
   if (!Number.isInteger(year) || year < 2000 || year > 2100) return NextResponse.json({ error: "Tahun tidak valid" }, { status: 400 });

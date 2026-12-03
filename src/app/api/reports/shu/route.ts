@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import * as XLSX from "xlsx";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { getSessionUser, hasAnyRole } from "@/lib/auth";
+import { getSessionUser, hasAnyRole, canView } from "@/lib/auth";
 import { errorResponse } from "@/lib/api";
 import { LONG_TX } from "@/lib/services/errors";
 import { cancelShu, computeShu, finalizeShu, payShu } from "@/lib/services/shu";
@@ -10,7 +10,7 @@ import { cancelShu, computeShu, finalizeShu, payShu } from "@/lib/services/shu";
 /** GET /api/reports/shu?year=2026[&format=xlsx] — simulasi / hasil penetapan SHU per anggota. */
 export async function GET(req: NextRequest) {
   const user = await getSessionUser();
-  if (!hasAnyRole(user, ["BENDAHARA", "KETUA", "WAKIL_KETUA", "PENGAWAS", "SEKRETARIS"])) {
+  if (!canView(user, ["BENDAHARA", "KETUA", "WAKIL_KETUA", "PENGAWAS", "SEKRETARIS"])) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -86,6 +86,7 @@ const actionSchema = z.discriminatedUnion("action", [
  */
 export async function POST(req: NextRequest) {
   const user = await getSessionUser();
+  if (!hasAnyRole(user, ["KETUA", "BENDAHARA"])) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const parsed = actionSchema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ error: "Data tidak valid" }, { status: 400 });
   const d = parsed.data;

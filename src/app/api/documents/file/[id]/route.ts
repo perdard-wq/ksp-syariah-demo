@@ -2,14 +2,14 @@ import { promises as fs } from "fs";
 import path from "path";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSessionUser, hasAnyRole } from "@/lib/auth";
+import { getSessionUser, canView } from "@/lib/auth";
 
 const DOC_DIR = path.join(process.cwd(), "storage", "dokumentasi");
 
 /** GET — tampilkan/unduh lampiran dokumentasi (pengurus & pengawas yang login). */
 export async function GET(req: NextRequest, context: { params: Promise<{ id: string }> }) {
   const user = await getSessionUser();
-  if (!hasAnyRole(user, ["BENDAHARA", "SEKRETARIS", "VERIFIKATUR", "KETUA", "WAKIL_KETUA", "PENGAWAS"])) {
+  if (!canView(user, ["BENDAHARA", "SEKRETARIS", "VERIFIKATUR", "KETUA", "WAKIL_KETUA", "PENGAWAS"])) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const { id } = await context.params;

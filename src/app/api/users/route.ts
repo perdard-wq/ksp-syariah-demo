@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { getSessionUser, hasAnyRole } from "@/lib/auth";
+import { getSessionUser, hasAnyRole, hasOwnRole, canView } from "@/lib/auth";
 import { errorResponse } from "@/lib/api";
 import { LONG_TX } from "@/lib/services/errors";
 import { bulkCreateMemberAccounts } from "@/lib/services/accounts";
@@ -10,7 +10,7 @@ import { demoBlocked } from "@/lib/demo";
 /** GET /api/users — daftar anggota & status akun login (Admin/Sekretaris). */
 export async function GET() {
   const user = await getSessionUser();
-  if (!hasAnyRole(user, ["SEKRETARIS"])) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!canView(user, ["SEKRETARIS", "ADMIN"])) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const [members, staff] = await Promise.all([
     prisma.member.findMany({
       where: { status: { not: "INACTIVE" } },
@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
   const demo = demoBlocked("Pembuatan akun");
   if (demo) return demo;
   const user = await getSessionUser();
-  if (!user || !hasAnyRole(user, ["SEKRETARIS"])) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!user || !hasOwnRole(user, ["SEKRETARIS", "ADMIN"])) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const parsed = schema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ error: "Data tidak valid" }, { status: 400 });
   try {

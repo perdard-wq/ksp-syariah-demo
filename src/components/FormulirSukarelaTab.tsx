@@ -5,6 +5,7 @@ import { formatDateId, formatRupiah } from "@/lib/format";
 import type { SessionUser } from "@/lib/roles";
 import { buildVoluntaryStatement, periodLabel } from "@/lib/voluntary-text";
 import KopSurat from "./KopSurat";
+import { BrandingToggles, DocStamp, useDocBranding } from "./DocBranding";
 import SignaturePad, { type SignaturePadHandle } from "./SignaturePad";
 
 interface Req {
@@ -48,7 +49,7 @@ const thisPeriod = () => {
 
 /** Formulir pernyataan & persetujuan potongan simpanan sukarela, bertanda tangan anggota dan Bendahara. */
 export default function FormulirSukarelaTab({ user, settings }: { user: SessionUser; settings: Record<string, string> }) {
-  const isBendahara = user.roles.includes("BENDAHARA") || user.roles.includes("ADMIN");
+  const isBendahara = user.roles.includes("BENDAHARA");
   const canOnBehalf = isBendahara || user.roles.includes("SEKRETARIS");
   const [requests, setRequests] = useState<Req[]>([]);
   const [members, setMembers] = useState<MemberOpt[]>([]);
@@ -278,9 +279,11 @@ export default function FormulirSukarelaTab({ user, settings }: { user: SessionU
 
 function SuratPernyataan({ req, settings, onClose }: { req: Req; settings: Record<string, string>; onClose: () => void }) {
   const nip = req.member.employeeId.startsWith("BELUM-NIP") ? "-" : req.member.employeeId;
+  const { stampUrl } = useDocBranding();
   return (
     <div className="space-y-3">
-      <div className="flex justify-end gap-2 no-print">
+      <div className="flex justify-end items-center gap-2 no-print">
+        <BrandingToggles className="mr-auto" />
         <button onClick={onClose} className="px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer surface-box">← Kembali</button>
         <button onClick={() => window.print()} className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer" style={{ backgroundColor: "var(--primary)", color: "var(--primary-fg)" }}>Cetak / Simpan PDF</button>
       </div>
@@ -317,9 +320,10 @@ function SuratPernyataan({ req, settings, onClose }: { req: Req; settings: Recor
         <p className="leading-relaxed text-justify">{req.statementText}</p>
         <p>Demikian pernyataan ini saya buat dengan sebenarnya untuk dipergunakan sebagaimana mestinya.</p>
         <div className="grid grid-cols-2 gap-8 text-center pt-4">
-          <div>
+          <div className="ttd-cell">
             <div>Menyetujui,</div>
             <div>Bendahara</div>
+            {req.reviewerSignature && req.status !== "DITOLAK" && <DocStamp url={stampUrl} />}
             <div className="h-24 flex items-center justify-center">
               {req.reviewerSignature ? (
                 // eslint-disable-next-line @next/next/no-img-element

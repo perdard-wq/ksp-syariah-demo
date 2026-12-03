@@ -3,7 +3,7 @@ import { promises as fs } from "fs";
 import path from "path";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSessionUser, hasAnyRole } from "@/lib/auth";
+import { getSessionUser, hasAnyRole, canView } from "@/lib/auth";
 import { logAudit } from "@/lib/audit";
 import { demoBlocked } from "@/lib/demo";
 
@@ -28,7 +28,7 @@ function sniff(b: Buffer): { mime: string; ext: string } | null {
 /** GET /api/documents?category=… — daftar dokumentasi (pengurus & pengawas). */
 export async function GET(req: NextRequest) {
   const user = await getSessionUser();
-  if (!hasAnyRole(user, [...VIEW])) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!canView(user, [...VIEW])) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const category = req.nextUrl.searchParams.get("category");
   const documents = await prisma.activityDocument.findMany({
     where: category && CATEGORIES.includes(category) ? { category } : {},

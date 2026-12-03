@@ -14,6 +14,8 @@ interface SettingItem {
   valueType: string;
 }
 
+import BrandingSettings from "./BrandingSettings";
+
 export default function PengawasPengaturanTab({
   userRoles,
   onSettingsUpdated,
@@ -27,10 +29,9 @@ export default function PengawasPengaturanTab({
   const [uploading, setUploading] = useState(false);
 
   const canUploadAdArt =
-    userRoles.includes("ADMIN") || userRoles.includes("KETUA") || userRoles.includes("SEKRETARIS");
+    userRoles.includes("KETUA") || userRoles.includes("SEKRETARIS");
 
   const canEditSettings =
-    userRoles.includes("ADMIN") ||
     userRoles.includes("KETUA") ||
     userRoles.includes("SEKRETARIS") ||
     userRoles.includes("BENDAHARA");
@@ -106,7 +107,7 @@ export default function PengawasPengaturanTab({
   }
 
   const HIDDEN_KEYS = new Set(["adArtDocumentUrl", "adArtDocumentName"]);
-  const visibleSettings = settings.filter((s) => !HIDDEN_KEYS.has(s.key));
+  const visibleSettings = settings.filter((s) => !HIDDEN_KEYS.has(s.key) && s.category !== "INTERNAL");
   const categories = [...new Set(visibleSettings.map((s) => s.category))];
   const shuTotal =
     Math.round(
@@ -125,7 +126,7 @@ export default function PengawasPengaturanTab({
           </p>
         </div>
         <a href="/api/backup" className="px-3 py-1.5 rounded-lg text-xs font-medium surface-box">
-          Unduh Backup Data Lengkap (.json)
+          Unduh Backup Terenkripsi (.json.enc)
         </a>
       </div>
 
@@ -179,6 +180,8 @@ export default function PengawasPengaturanTab({
           )}
         </div>
       </div>
+
+      <BrandingSettings canEdit={canUploadAdArt} />
 
       <PositionEditor canEdit={canEditSettings} />
 

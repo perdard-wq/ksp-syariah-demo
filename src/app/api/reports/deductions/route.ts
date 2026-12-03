@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import * as XLSX from "xlsx";
 import { prisma } from "@/lib/prisma";
-import { getSessionUser, hasAnyRole } from "@/lib/auth";
+import { getSessionUser, canView } from "@/lib/auth";
 import { getSettingsMap } from "@/lib/settings";
 import { batchInclude, computeDeductionRows } from "@/lib/services/payroll";
 
@@ -33,7 +33,7 @@ const MONTHS = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", 
  */
 export async function GET(req: NextRequest) {
   const user = await getSessionUser();
-  if (!hasAnyRole(user, ["BENDAHARA", "KETUA", "WAKIL_KETUA", "PENGAWAS", "SEKRETARIS"])) {
+  if (!canView(user, ["BENDAHARA", "KETUA", "WAKIL_KETUA", "PENGAWAS", "SEKRETARIS"])) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const now = new Date();

@@ -124,7 +124,8 @@ export default function LoginPage() {
 
         {!DEMO_MODE ? (
           <p className="text-xs pt-3" style={{ borderTop: "1px solid var(--border)", color: "var(--muted)" }}>
-            Username anggota = NIP. Lupa password atau akun terkunci? Hubungi Sekretaris/Admin koperasi.
+            Username anggota = NIP. Lupa password atau akun terkunci? Hubungi Sekretaris/Admin koperasi.{" "}
+            <a href="/privasi" className="underline">Pemberitahuan privasi</a>
           </p>
         ) : (
         <div className="pt-3" style={{ borderTop: "1px solid var(--border)" }}>

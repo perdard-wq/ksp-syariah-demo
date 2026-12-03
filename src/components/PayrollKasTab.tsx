@@ -106,7 +106,7 @@ export default function PayrollKasTab({ userRoles }: { userRoles: AppRole[] }) {
   const accounts = useCashAccounts();
   const accLabel = (code: string) => accounts.find((a) => a.code === code)?.label ?? code;
 
-  const isBendahara = userRoles.includes("BENDAHARA") || userRoles.includes("ADMIN");
+  const isBendahara = userRoles.includes("BENDAHARA");
 
   async function loadPayroll(p = period) {
     const res = await fetch(`/api/payroll?period=${p}`);
@@ -279,7 +279,7 @@ export default function PayrollKasTab({ userRoles }: { userRoles: AppRole[] }) {
         </button>
       </div>
 
-      {subTab === "rekening" && <RekeningTab canManage={userRoles.includes("BENDAHARA") || userRoles.includes("KETUA") || userRoles.includes("ADMIN")} />}
+      {subTab === "rekening" && <RekeningTab canManage={userRoles.includes("BENDAHARA") || userRoles.includes("KETUA")} />}
 
       {msg && (
         <div

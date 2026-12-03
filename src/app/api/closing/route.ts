@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { getSessionUser, hasAnyRole } from "@/lib/auth";
+import { getSessionUser, canView } from "@/lib/auth";
 import { errorResponse } from "@/lib/api";
 import { endOfPeriod, getLockedThrough } from "@/lib/accounting";
 import { LONG_TX } from "@/lib/services/errors";
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 /** GET /api/closing?period=YYYY-MM — status tutup buku, kolektibilitas & penyisihan, aset tetap. */
 export async function GET(req: NextRequest) {
   const user = await getSessionUser();
-  if (!hasAnyRole(user, ["BENDAHARA", "KETUA", "WAKIL_KETUA", "PENGAWAS"])) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!canView(user, ["BENDAHARA", "KETUA", "WAKIL_KETUA", "PENGAWAS"])) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const now = new Date();
   const period = req.nextUrl.searchParams.get("period") ?? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   if (!/^\d{4}-\d{2}$/.test(period)) return NextResponse.json({ error: "Periode tidak valid" }, { status: 400 });

@@ -36,8 +36,8 @@ export default function TutupBukuTab({ userRoles }: { userRoles: AppRole[] }) {
   const [d, setD] = useState<ClosingData | null>(null);
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const isBendahara = userRoles.includes("BENDAHARA") || userRoles.includes("ADMIN");
-  const isKetua = userRoles.includes("KETUA") || userRoles.includes("ADMIN");
+  const isBendahara = userRoles.includes("BENDAHARA");
+  const isKetua = userRoles.includes("KETUA");
 
   async function load() {
     const r = await fetch(`/api/closing?period=${period}`);

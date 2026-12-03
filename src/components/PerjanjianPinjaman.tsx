@@ -1,6 +1,7 @@
 "use client";
 
 import { formatRupiah, formatDateId } from "@/lib/format";
+import { BrandingToggles, DocStamp, KopLogo, OnBehalf, useDocBranding } from "./DocBranding";
 
 export interface PerjanjianLoan {
   loanNumber: string;
@@ -20,6 +21,9 @@ export interface PerjanjianLoan {
   disbursedAt?: string | null;
   supplierName?: string | null;
   verificationNote?: string | null;
+  approvedOnBehalf?: string | null;
+  verifiedOnBehalf?: string | null;
+  disbursedOnBehalf?: string | null;
   installments?: Array<{ installmentNo: number; dueDate: string; amount: number }>;
   member: { memberNumber: string; employeeId: string; fullName: string; department: string; employmentType?: string };
 }
@@ -43,12 +47,14 @@ const rupiahTerbilang = (n: number) => {
   return `${t.charAt(0).toUpperCase()}${t.slice(1)} rupiah`;
 };
 
-function Sign({ role, name }: { role: string; name?: string }) {
+function Sign({ role, name, stamp, onBehalf }: { role: string; name?: string; stamp?: string | null; onBehalf?: string | null }) {
   return (
-    <div style={{ textAlign: "center" }}>
+    <div className="ttd-cell" style={{ textAlign: "center" }}>
       <div>{role}</div>
+      <DocStamp url={stamp ?? null} />
       <div style={{ height: 64 }} />
       <div style={{ fontWeight: 600, textDecoration: name ? "underline" : undefined }}>{name || "(..................................)"}</div>
+      <OnBehalf text={onBehalf} />
     </div>
   );
 }
@@ -59,6 +65,7 @@ function Sign({ role, name }: { role: string; name?: string }) {
  */
 export default function PerjanjianPinjaman({ loan, settings, onClose }: { loan: PerjanjianLoan; settings: Record<string, string>; onClose: () => void }) {
   const coop = settings.coopName || "Koperasi";
+  const { logoUrl, stampUrl } = useDocBranding();
   const isCash = loan.type === "CASH";
   const jenis = isCash ? "Pinjaman" : "Pembiayaan";
   const inst = loan.installments ?? [];
@@ -84,7 +91,8 @@ export default function PerjanjianPinjaman({ loan, settings, onClose }: { loan: 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center p-4 overflow-y-auto" style={{ backgroundColor: "rgba(0,0,0,0.45)" }} role="dialog" aria-modal="true" aria-labelledby="perjanjian-title">
       <div className="w-full max-w-3xl space-y-3">
-        <div className="flex justify-end gap-2 no-print">
+        <div className="flex justify-end items-center gap-2 no-print">
+          <BrandingToggles className="mr-auto rounded-lg px-3 py-1.5 surface-box" />
           <button onClick={doPrint} className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer" style={{ backgroundColor: "var(--primary)", color: "var(--primary-fg)" }}>
             Cetak / Simpan PDF
           </button>
@@ -94,7 +102,8 @@ export default function PerjanjianPinjaman({ loan, settings, onClose }: { loan: 
         </div>
 
         <div className="print-doc rounded-xl p-8 text-[13px] leading-relaxed" style={{ backgroundColor: "#fff", color: "#000" }}>
-          <div className="kop-surat">
+          <div className={`kop-surat${logoUrl ? " has-logo" : ""}`}>
+            <KopLogo url={logoUrl} />
             <h1>{coop}</h1>
             <p>{settings.coopAddress || ""}</p>
             <p>{settings.coopLegalNumber || ""}</p>
@@ -152,12 +161,12 @@ export default function PerjanjianPinjaman({ loan, settings, onClose }: { loan: 
             </li>
             <li>Hal-hal yang belum diatur dalam perjanjian ini mengikuti Anggaran Dasar, Anggaran Rumah Tangga, dan ketentuan simpan pinjam {coop}.</li>
           </ol>
-          {loan.verificationNote && <p style={{ marginTop: 8, fontSize: 12 }}>Catatan verifikasi: {loan.verificationNote}</p>}
+          {loan.verificationNote && <p style={{ marginTop: 8, fontSize: 12 }}>Catatan verifikasi: {loan.verificationNote}{loan.verifiedOnBehalf ? ` (${loan.verifiedOnBehalf})` : ""}</p>}
 
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 16, marginTop: 28 }}>
             <Sign role="PIHAK KEDUA (Peminjam)" name={loan.member.fullName} />
             <Sign role="Mengesahkan, Subkoordinator Keuangan / Bendahara" />
-            <Sign role={`PIHAK PERTAMA, Ketua ${coop}`} />
+            <Sign role={`PIHAK PERTAMA, ${loan.approvedOnBehalf ? "a.n. " : ""}Ketua ${coop}`} stamp={stampUrl} onBehalf={loan.approvedOnBehalf} />
           </div>
 
           <div className="page-break" />
@@ -184,7 +193,7 @@ export default function PerjanjianPinjaman({ loan, settings, onClose }: { loan: 
               </tbody>
             </table>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginTop: 20 }}>
-              <Sign role="Yang menyerahkan, Bendahara Koperasi" />
+              <Sign role="Yang menyerahkan, Bendahara Koperasi" stamp={stampUrl} onBehalf={loan.disbursedOnBehalf} />
               <Sign role={`${today} — Yang menerima`} name={loan.member.fullName} />
             </div>
           </div>
@@ -193,7 +202,7 @@ export default function PerjanjianPinjaman({ loan, settings, onClose }: { loan: 
               <strong>Bukti pembayaran jasa pembiayaan:</strong> diterima dari {loan.member.fullName} sebesar {formatRupiah(loan.adminFeeAmount)} ({rupiahTerbilang(loan.adminFeeAmount)}) untuk jasa pembiayaan {loan.loanNumber}.
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginTop: 10 }}>
                 <div />
-                <Sign role="Bendahara Koperasi" />
+                <Sign role="Bendahara Koperasi" stamp={stampUrl} onBehalf={loan.disbursedOnBehalf} />
               </div>
             </div>
           )}

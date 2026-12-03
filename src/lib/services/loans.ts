@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import { COA_CODES, postJournalEntry, type JournalLineInput } from "../accounting";
 import { logAudit, notifyUser } from "../audit";
 import { addMonths, computeFirstDueDate, generateInstallmentAmounts } from "../format";
-import { hasAnyRole, type SessionUser } from "../roles";
+import { hasAnyRole, onBehalfNote, type SessionUser } from "../roles";
 import { getSettingNumber } from "../settings";
 import { normalizeProductUrl, productUrlHost } from "../url";
 import { resolveCashAccount } from "./cashAccounts";
@@ -303,12 +303,15 @@ export async function transitionLoan(tx: Tx, p: TransitionInput) {
   if (!loan) throw notFound("Pinjaman tidak ditemukan");
   const cash = (await resolveCashAccount(tx, p.cashAccountCode)).code;
 
-  if (loan.memberId === actor.memberId && !actor.roles.includes("ADMIN")) {
+  if (loan.memberId === actor.memberId) {
     throw forbidden("Konflik kepentingan: Anda tidak dapat memproses pengajuan pinjaman milik sendiri");
   }
 
-  const audit = (act: string, details: Record<string, unknown>) =>
-    logAudit(tx, { userId: actor.id, role: actor.roles.join(","), action: act, entityType: "Loan", entityId: loan.id, details });
+  const audit = (act: string, details: Record<string, unknown>, kuasa?: string | null) =>
+    logAudit(tx, { userId: actor.id, role: actor.roles.join(","), action: act, entityType: "Loan", entityId: loan.id, details: kuasa ? { ...details, kuasa } : details });
+  // Pemisahan tugas: satu orang hanya boleh mengerjakan SATU tahap (verifikasi / persetujuan / pencairan) pada pinjaman yang sama,
+  // termasuk bila kewenangannya diperoleh melalui kuasa.
+  const stepsBy = (uid: string) => [loan.verifiedById === uid && "verifikasi", loan.approvedById === uid && "persetujuan", loan.disbursedById === uid && "pencairan"].filter(Boolean);
   const notifyMember = async (title: string, message: string) => {
     if (loan.member.user) await notifyUser(tx, { userId: loan.member.user.id, title, message });
   };
@@ -321,10 +324,11 @@ export async function transitionLoan(tx: Tx, p: TransitionInput) {
     // koperasi) yang menghitung sisa penghasilan dikurangi cicilan. Verifikatur koperasi memastikan pengesahan itu sudah ada.
     if (!p.incomeConfirmed) throw badRequest("Konfirmasi wajib: formulir sudah disahkan Subkoordinator Keuangan/Bendahara kantor (sisa penghasilan setelah dikurangi cicilan mencukupi)");
     const note = `Pengesahan Subkoordinator Keuangan/Bendahara kantor sudah ada — diverifikasi ${actor.fullName}${p.verificationNote?.trim() ? `: ${p.verificationNote.trim().slice(0, 300)}` : ""}`;
-    const res = await tx.loan.update({ where: { id: loan.id }, data: { status: "TERVERIFIKASI", verifiedById: actor.id, verifiedAt: at, verificationNote: note } });
+    const kuasa = onBehalfNote(actor, ["VERIFIKATUR"]);
+    const res = await tx.loan.update({ where: { id: loan.id }, data: { status: "TERVERIFIKASI", verifiedById: actor.id, verifiedAt: at, verificationNote: note, verifiedOnBehalf: kuasa } });
     await notifyMember(`Pengajuan ${loan.loanNumber} Terverifikasi`, "Pengajuan Anda lolos verifikasi dan menunggu persetujuan Ketua (atau Wakil Ketua/Sekretaris bila Ketua berhalangan).");
     await notifyRoles(tx, ["KETUA", "WAKIL_KETUA", "SEKRETARIS"], `Menunggu Persetujuan ${loan.loanNumber}`, `${loan.member.fullName} - ${typeLabel} ${rp(loan.principalAmount)} telah diverifikasi (pengesahan Subkoordinator Keuangan kantor sudah ada).`);
-    await audit("VERIFY_LOAN", { loanNumber: loan.loanNumber, incomeConfirmed: true, note });
+    await audit("VERIFY_LOAN", { loanNumber: loan.loanNumber, incomeConfirmed: true, note }, kuasa);
     return res;
   }
 
@@ -333,10 +337,11 @@ export async function transitionLoan(tx: Tx, p: TransitionInput) {
     if (!hasAnyRole(actor, ["KETUA", "WAKIL_KETUA", "SEKRETARIS"])) throw forbidden("Persetujuan hanya oleh Ketua, atau Wakil Ketua/Sekretaris bila Ketua berhalangan");
     if (loan.status !== "TERVERIFIKASI") throw badRequest("Status pinjaman harus TERVERIFIKASI");
     if (loan.verifiedById === actor.id) throw forbidden("Pemisahan tugas: verifikatur tidak boleh menyetujui pengajuan yang sama");
-    const res = await tx.loan.update({ where: { id: loan.id }, data: { status: "DISETUJUI", approvedById: actor.id, approvedAt: at } });
+    const kuasa = onBehalfNote(actor, ["KETUA", "WAKIL_KETUA", "SEKRETARIS"]);
+    const res = await tx.loan.update({ where: { id: loan.id }, data: { status: "DISETUJUI", approvedById: actor.id, approvedAt: at, approvedOnBehalf: kuasa } });
     await notifyMember(`Pengajuan ${loan.loanNumber} Disetujui`, "Pengajuan Anda telah disetujui dan masuk antrean pencairan Bendahara.");
     await notifyRoles(tx, ["BENDAHARA"], `Siap Dicairkan ${loan.loanNumber}`, `${loan.member.fullName} - ${typeLabel} ${rp(loan.principalAmount)} menunggu pencairan.`);
-    await audit("APPROVE_LOAN", { loanNumber: loan.loanNumber });
+    await audit("APPROVE_LOAN", { loanNumber: loan.loanNumber }, kuasa);
     return res;
   }
 
@@ -346,13 +351,15 @@ export async function transitionLoan(tx: Tx, p: TransitionInput) {
     const reason = p.rejectionReason?.trim() || "Ditolak oleh pengurus";
     const res = await tx.loan.update({ where: { id: loan.id }, data: { status: "DITOLAK", rejectionReason: reason } });
     await notifyMember(`Pengajuan ${loan.loanNumber} Ditolak`, `Alasan: ${reason}`);
-    await audit("REJECT_LOAN", { loanNumber: loan.loanNumber, reason });
+    await audit("REJECT_LOAN", { loanNumber: loan.loanNumber, reason }, onBehalfNote(actor, ["VERIFIKATUR", "KETUA", "WAKIL_KETUA", "SEKRETARIS"]));
     return res;
   }
 
   if (action === "DISBURSE") {
     if (!hasAnyRole(actor, ["BENDAHARA"])) throw forbidden("Hanya Bendahara yang dapat mencatat pencairan");
     if (loan.status !== "DISETUJUI") throw badRequest("Status pinjaman harus DISETUJUI sebelum dicairkan");
+    if (stepsBy(actor.id).length) throw forbidden(`Pemisahan tugas: Anda sudah melakukan ${stepsBy(actor.id).join(" & ")} atas pinjaman ini, pencairan harus oleh orang lain`);
+    const kuasa = onBehalfNote(actor, ["BENDAHARA"]);
 
     const cutoffDay = await getSettingNumber("payrollCutoffDay", 20);
     const firstDue = computeFirstDueDate(at, cutoffDay);
@@ -409,6 +416,7 @@ export async function transitionLoan(tx: Tx, p: TransitionInput) {
         status: "DICAIRKAN",
         disbursedById: actor.id,
         disbursedAt: at,
+        disbursedOnBehalf: kuasa,
         principalAmount: principal,
         remainingPrincipal: principal,
         adminFeeAmount,
@@ -482,7 +490,7 @@ export async function transitionLoan(tx: Tx, p: TransitionInput) {
         ? `Dana ${rp(disbursedAmount)} ditransfer (admin ${rp(adminFeeAmount)}${payoff ? `, pelunasan ${oldLoanNumber} ${rp(payoff)}` : ""}). Cicilan pertama ${firstDue.toLocaleDateString("id-ID")}.`
         : `Barang ${loan.goodsName} telah dibelikan KSP${payoff ? ` (sisa ${oldLoanNumber} ${rp(payoff)} digabung)` : ""}. Total pembiayaan ${rp(principal)}; jasa ${rp(adminFeeAmount)} ${feeUpfront ? "sudah dibayar" : "dipotong dari gaji bulan pertama"}. Cicilan pertama ${firstDue.toLocaleDateString("id-ID")}.`
     );
-    await audit("DISBURSE_LOAN", { loanNumber: loan.loanNumber, disbursedAmount, adminFeeAmount, payoff, oldLoanNumber, transferRef: p.transferRef });
+    await audit("DISBURSE_LOAN", { loanNumber: loan.loanNumber, disbursedAmount, adminFeeAmount, payoff, oldLoanNumber, transferRef: p.transferRef }, kuasa);
     return res;
   }
 

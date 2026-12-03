@@ -111,7 +111,7 @@ function Row({ label, value, strong, muted }: { label: string; value: number; st
 
 export default function LaporanTab({ settings, userRoles }: { settings: Record<string, string>; userRoles: AppRole[] }) {
   const [subTab, setSubTab] = useState<"monthly" | "lengkap" | "tutup" | "potongan" | "simpanan" | "utang" | "shu" | "shuTertunda" | "ods">("monthly");
-  const canSeeClosing = userRoles.some((r) => ["ADMIN", "KETUA", "WAKIL_KETUA", "BENDAHARA", "PENGAWAS"].includes(r));
+  const canSeeClosing = userRoles.some((r) => ["KETUA", "WAKIL_KETUA", "BENDAHARA", "PENGAWAS", "ADMIN"].includes(r));
   const canSeeOds = canSeeClosing || userRoles.includes("SEKRETARIS");
   const [period, setPeriod] = useState(getPeriodString());
   const [monthly, setMonthly] = useState<MonthlyReport | null>(null);
@@ -120,10 +120,10 @@ export default function LaporanTab({ settings, userRoles }: { settings: Record<s
   const [shu, setShu] = useState<ShuReport | null>(null);
   const [shuMsg, setShuMsg] = useState<string | null>(null);
 
-  const canFinalizeShu = userRoles.some((r) => ["ADMIN", "KETUA", "BENDAHARA"].includes(r));
-  const canPayShu = userRoles.some((r) => ["ADMIN", "BENDAHARA"].includes(r));
+  const canFinalizeShu = userRoles.some((r) => ["KETUA", "BENDAHARA"].includes(r));
+  const canPayShu = userRoles.some((r) => ["BENDAHARA"].includes(r));
   const [shuAcc, setShuAcc] = useState("");
-  const isKetua = userRoles.some((r) => ["ADMIN", "KETUA"].includes(r));
+  const isKetua = userRoles.some((r) => ["KETUA"].includes(r));
 
   useEffect(() => {
     const ctrl = new AbortController();

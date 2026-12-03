@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import * as XLSX from "xlsx";
-import { getSessionUser, hasAnyRole } from "@/lib/auth";
+import { getSessionUser, canView } from "@/lib/auth";
 import { MIGRATION_TEMPLATE_COLUMNS } from "@/lib/services/migration";
 
 /** GET /api/migration/template -> file Excel template import massal anggota. */
 export async function GET() {
   const user = await getSessionUser();
-  if (!hasAnyRole(user, ["SEKRETARIS", "BENDAHARA"])) {
+  if (!canView(user, ["SEKRETARIS", "BENDAHARA"])) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

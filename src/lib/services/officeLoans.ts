@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import { COA_CODES, postJournalEntry } from "../accounting";
 import { logAudit } from "../audit";
 import { addMonths } from "../format";
-import { hasAnyRole, type SessionUser } from "../roles";
+import { hasAnyRole, onBehalfNote, type SessionUser } from "../roles";
 import { getSettingNumber } from "../settings";
 import { resolveCashAccount } from "./cashAccounts";
 import { badRequest, forbidden, notFound } from "./errors";
@@ -59,22 +59,23 @@ export async function transitionOfficeLoan(
   const cash = (await resolveCashAccount(tx, p.cashAccountCode)).code;
   const loan = await tx.officeLoan.findUnique({ where: { id: p.id } });
   if (!loan) throw notFound("Pinjaman kantor tidak ditemukan");
-  const audit = (action: string, details: Record<string, unknown>) =>
-    logAudit(tx, { userId: p.actor.id, role: p.actor.roles.join(","), action, entityType: "OfficeLoan", entityId: loan.id, details: { loanNumber: loan.loanNumber, ...details } });
+  const audit = (action: string, details: Record<string, unknown>, kuasa?: string | null) =>
+    logAudit(tx, { userId: p.actor.id, role: p.actor.roles.join(","), action, entityType: "OfficeLoan", entityId: loan.id, details: { loanNumber: loan.loanNumber, ...details, ...(kuasa ? { kuasa } : {}) } });
 
   if (p.action === "APPROVE" || p.action === "REJECT") {
     if (!hasAnyRole(p.actor, ["KETUA", "WAKIL_KETUA"])) throw forbidden("Hanya Ketua/Wakil Ketua yang dapat menyetujui atau menolak pinjaman kantor");
     if (loan.status !== "DIAJUKAN") throw badRequest("Status harus DIAJUKAN");
     if (loan.appliedById === p.actor.id) throw forbidden("Konflik kepentingan: pengaju tidak boleh menyetujui pengajuannya sendiri");
     if (p.action === "APPROVE") {
-      const res = await tx.officeLoan.update({ where: { id: loan.id }, data: { status: "DISETUJUI", approvedById: p.actor.id, approvedAt: at } });
+      const kuasa = onBehalfNote(p.actor, ["KETUA", "WAKIL_KETUA"]);
+      const res = await tx.officeLoan.update({ where: { id: loan.id }, data: { status: "DISETUJUI", approvedById: p.actor.id, approvedAt: at, approvedOnBehalf: kuasa } });
       await notifyRoles(tx, ["BENDAHARA"], `Pinjaman Kantor ${loan.loanNumber} Disetujui`, `${loan.officeUnit} ${rp(loan.principalAmount)} siap dicairkan.`);
-      await audit("APPROVE_OFFICE_LOAN", {});
+      await audit("APPROVE_OFFICE_LOAN", {}, kuasa);
       return res;
     }
     const reason = p.rejectionReason?.trim() || "Ditolak pengurus";
     const res = await tx.officeLoan.update({ where: { id: loan.id }, data: { status: "DITOLAK", rejectionReason: reason } });
-    await audit("REJECT_OFFICE_LOAN", { reason });
+    await audit("REJECT_OFFICE_LOAN", { reason }, onBehalfNote(p.actor, ["KETUA", "WAKIL_KETUA"]));
     return res;
   }
 
@@ -83,6 +84,8 @@ export async function transitionOfficeLoan(
 
   if (p.action === "DISBURSE") {
     if (loan.status !== "DISETUJUI") throw badRequest("Status harus DISETUJUI sebelum dicairkan");
+    if (loan.approvedById === p.actor.id) throw forbidden("Pemisahan tugas: penyetuju tidak boleh mencairkan pinjaman kantor yang sama");
+    const kuasa = onBehalfNote(p.actor, ["BENDAHARA"]);
     const available = await accountBalance(tx, cash);
     if (loan.principalAmount > available) {
       throw badRequest(`Kas pada rekening yang dipilih tidak mencukupi (tersedia Rp ${available.toLocaleString("id-ID")})`);
@@ -90,7 +93,7 @@ export async function transitionOfficeLoan(
     const dueDate = addMonths(at, loan.tenorMonths);
     const res = await tx.officeLoan.update({
       where: { id: loan.id },
-      data: { status: "DICAIRKAN", disbursedById: p.actor.id, disbursedAt: at, dueDate, transferRef: p.transferRef?.trim() || null },
+      data: { status: "DICAIRKAN", disbursedById: p.actor.id, disbursedAt: at, disbursedOnBehalf: kuasa, dueDate, transferRef: p.transferRef?.trim() || null },
     });
     await postJournalEntry(tx, {
       businessUnitId: unit.id,
@@ -104,7 +107,7 @@ export async function transitionOfficeLoan(
         { accountCode: cash, credit: loan.principalAmount },
       ],
     });
-    await audit("DISBURSE_OFFICE_LOAN", { amount: loan.principalAmount, dueDate });
+    await audit("DISBURSE_OFFICE_LOAN", { amount: loan.principalAmount, dueDate }, kuasa);
     return res;
   }
 

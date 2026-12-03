@@ -63,8 +63,8 @@ function toAmount(v: unknown) {
  * Dicatat per orang sebagai Utang SHU, dibayar bertahap, dan yang tidak diambil dapat dialihkan atas keputusan RAT.
  */
 export default function ShuTertundaTab({ userRoles }: { userRoles: AppRole[] }) {
-  const isKetua = userRoles.includes("KETUA") || userRoles.includes("ADMIN");
-  const isBendahara = userRoles.includes("BENDAHARA") || userRoles.includes("ADMIN");
+  const isKetua = userRoles.includes("KETUA");
+  const isBendahara = userRoles.includes("BENDAHARA");
   const isPengawas = userRoles.includes("PENGAWAS");
   const canUpload = isKetua || isBendahara || userRoles.includes("SEKRETARIS");
   const canImport = isKetua || isBendahara;

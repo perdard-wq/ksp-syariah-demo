@@ -13,8 +13,10 @@ import {
   FileBarChart,
   FileSignature,
   FolderOpen,
+  Gauge,
   KeyRound,
   Landmark,
+  LayoutGrid,
   LogOut,
   Menu,
   Moon,
@@ -29,6 +31,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { AppRole, SessionUser } from "@/lib/auth";
+import { ROLE_LABELS } from "@/lib/roles";
 import PortalAnggotaTab from "./PortalAnggotaTab";
 import WorkflowPengurusTab from "./WorkflowPengurusTab";
 import AnggotaSimpananTab from "./AnggotaSimpananTab";
@@ -42,6 +45,9 @@ import DokumentasiTab from "./DokumentasiTab";
 import PengawasanTab from "./PengawasanTab";
 import AuditTrailTab from "./AuditTrailTab";
 import AkunPenggunaTab from "./AkunPenggunaTab";
+import BerandaTab from "./BerandaTab";
+import KinerjaTab from "./KinerjaTab";
+import KuasaTab from "./KuasaTab";
 
 interface Notif {
   id: string;
@@ -73,10 +79,13 @@ const ROLE_LABEL: Record<string, string> = {
 const SHORT_LABEL: Record<string, string> = {
   anggota: "Beranda", sukarela: "Sukarela", workflow: "Pinjaman", kantor: "Kantor", members: "Anggota",
   payroll: "Kas", laporan: "Laporan", dokumentasi: "Dokumen", pengawasan: "Ringkasan", audit: "Audit",
-  pengaturan: "Pengaturan", akun: "Akun",
+  pengaturan: "Pengaturan", akun: "Akun", beranda: "Beranda", kinerja: "Kinerja", kuasa: "Kuasa",
 };
 
-export default function AppShell({ user, initialSettings }: { user: SessionUser; initialSettings: Record<string, string> }) {
+export default function AppShell({ user, initialSettings, needsPrivacyAck = false }: { user: SessionUser; initialSettings: Record<string, string>; needsPrivacyAck?: boolean }) {
+  const [privacyPending, setPrivacyPending] = useState(needsPrivacyAck);
+  const [privacyChecked, setPrivacyChecked] = useState(false);
+  const [privacySaving, setPrivacySaving] = useState(false);
   const router = useRouter();
   const [settings, setSettings] = useState(initialSettings);
   const [theme, setTheme] = useState<"light" | "dark">("light");
@@ -87,7 +96,10 @@ export default function AppShell({ user, initialSettings }: { user: SessionUser;
   const [mobileOpen, setMobileOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
 
-  const hasRole = (allowed: AppRole[]) => user.roles.includes("ADMIN") || user.roles.some((r) => allowed.includes(r));
+  // ADMIN hanya melihat menu yang mencantumkan "ADMIN" (pemisahan tugas; lihat roles.ts)
+  // ADMIN = peninjau: melihat seluruh menu (hanya-baca); tombol aksi di tiap menu tetap memakai peran asli
+  const reviewer = user.roles.includes("ADMIN");
+  const hasRole = (allowed: AppRole[]) => reviewer || user.roles.some((r) => allowed.includes(r));
   /*
    * Otoritas menu per kelompok peran (seorang pengguna bisa punya beberapa peran, menu digabung):
    * - ANGGOTA  : Portal Anggota (ajukan pinjaman, lihat simpanan & pinjaman) + Formulir Sukarela miliknya
@@ -99,7 +111,7 @@ export default function AppShell({ user, initialSettings }: { user: SessionUser;
 
   const A = "Layanan Anggota";
   const P = "Penatausahaan";
-  const W = "Pengawasan";
+  const W = "Pengawasan & Kinerja";
   const S = "Pengaturan Sistem";
   const navItems: NavItem[] = [
     ...(user.memberId ? [{ id: "anggota", label: "Portal Anggota", desc: "Simpanan, pinjaman, dan pengajuan pinjaman Anda", icon: UserRound, section: A }] : []),
@@ -107,16 +119,22 @@ export default function AppShell({ user, initialSettings }: { user: SessionUser;
       ? [{ id: "sukarela", label: "Formulir Sukarela", desc: "Pernyataan potongan simpanan sukarela bertanda tangan", icon: FileSignature, section: A }]
       : []),
     ...(isPengurus ? [{ id: "workflow", label: "Workflow Pinjaman", desc: "Verifikasi, persetujuan, pencairan, dan angsuran pinjaman anggota", icon: ClipboardCheck, section: P }] : []),
+    ...(isPengurus || isPengawas ? [{ id: "kuasa", label: "Kuasa Persetujuan", desc: "Limpahkan kewenangan approval saat pejabat berhalangan (maks. 30 hari)", icon: FileSignature, section: P }] : []),
     ...(isPengurus ? [{ id: "kantor", label: "Pinjaman Kantor", desc: "Pinjaman unit kerja untuk keperluan dinas", icon: Building2, section: P }] : []),
     ...(hasRole(["SEKRETARIS", "BENDAHARA"]) ? [{ id: "members", label: "Anggota & Simpanan", desc: "Data pegawai, jabatan, simpanan, import, dan pegawai keluar", icon: Users, section: P }] : []),
     ...(hasRole(["BENDAHARA", "KETUA", "WAKIL_KETUA"]) ? [{ id: "payroll", label: "Payroll & Buku Kas", desc: "Rekap potongan gaji, buku kas, rekening bank, dan rekonsiliasi", icon: Wallet, section: P }] : []),
     ...(isPengurus || isPengawas ? [{ id: "laporan", label: "Laporan", desc: "Laporan keuangan lengkap, tutup buku, daftar potongan, kartu anggota, dan SHU", icon: FileBarChart, section: P }] : []),
     ...(isPengurus || isPengawas ? [{ id: "dokumentasi", label: "Dokumentasi Kegiatan", desc: "Bukti approval, pencairan, rapat, dan kegiatan pengurus", icon: FolderOpen, section: P }] : []),
+    ...(hasRole(["KETUA", "WAKIL_KETUA", "BENDAHARA", "SEKRETARIS", "PENGAWAS"]) ? [{ id: "kinerja", label: "Kinerja Koperasi", desc: "Rasio keuangan, kualitas pinjaman, pertumbuhan, dan kepatuhan", icon: Gauge, section: W }] : []),
     ...(hasRole(["PENGAWAS", "KETUA"]) ? [{ id: "pengawasan", label: "Ringkasan Pengawasan", desc: "Indikator utama dan temuan otomatis (hanya baca)", icon: Eye, section: W }] : []),
-    ...(hasRole(["PENGAWAS", "KETUA"]) ? [{ id: "audit", label: "Audit Trail", desc: "Jejak seluruh aksi pengguna aplikasi", icon: ScrollText, section: W }] : []),
-    ...(hasRole(["KETUA", "WAKIL_KETUA", "SEKRETARIS", "BENDAHARA"]) ? [{ id: "pengaturan", label: "Pengaturan", desc: "Parameter AD/ART, jabatan, dan dokumen AD/ART", icon: Settings, section: S }] : []),
-    ...(hasRole(["SEKRETARIS"]) ? [{ id: "akun", label: "Akun Pengguna", desc: "Buat akun anggota, reset password, buka kunci, dan peran pengurus", icon: ShieldCheck, section: S }] : []),
+    ...(hasRole(["PENGAWAS", "KETUA", "ADMIN"]) ? [{ id: "audit", label: "Audit Trail", desc: "Jejak seluruh aksi pengguna aplikasi", icon: ScrollText, section: W }] : []),
+    ...(hasRole(["KETUA", "WAKIL_KETUA", "SEKRETARIS", "BENDAHARA", "ADMIN"]) ? [{ id: "pengaturan", label: "Pengaturan", desc: "Parameter AD/ART, jabatan, dan dokumen AD/ART", icon: Settings, section: S }] : []),
+    ...(hasRole(["SEKRETARIS", "ADMIN"]) ? [{ id: "akun", label: "Akun Pengguna", desc: "Buat akun anggota, reset password, buka kunci, dan peran pengurus", icon: ShieldCheck, section: S }] : []),
   ];
+  // Beranda (kartu modul) untuk pengurus/pengawas/admin; anggota biasa langsung ke Portal Anggota
+  const showBeranda = user.roles.some((r) => r !== "ANGGOTA") && navItems.length > 1;
+  const moduleItems = [...navItems];
+  if (showBeranda) navItems.unshift({ id: "beranda", label: "Beranda", desc: "Ruang kerja sesuai peran dan pekerjaan yang menunggu", icon: LayoutGrid, section: "Utama" });
   const sections = [...new Set(navItems.map((n) => n.section))];
 
   const [activeTab, setActiveTab] = useState<string>(navItems[0]?.id || "anggota");
@@ -207,6 +225,38 @@ export default function AppShell({ user, initialSettings }: { user: SessionUser;
             </p>
           </div>
           <ChangePasswordModal forced onClose={handleLogout} onChanged={() => window.location.reload()} />
+        </div>
+      </div>
+    );
+  }
+
+  // UU 27/2022 (PDP): pengguna membaca & menyetujui pemberitahuan privasi sebelum memakai aplikasi (dicatat di audit trail)
+  if (privacyPending) {
+    const accept = async () => {
+      setPrivacySaving(true);
+      const r = await fetch("/api/privacy-ack", { method: "POST" });
+      setPrivacySaving(false);
+      if (r.ok) setPrivacyPending(false);
+    };
+    return (
+      <div className="min-h-screen flex items-center justify-center p-4" style={{ backgroundColor: "var(--bg)" }}>
+        <div className="card-box rounded-xl p-5 w-full max-w-md space-y-3 text-sm">
+          <div className="font-semibold">Pemberitahuan Privasi Data Anggota</div>
+          <p style={{ color: "var(--muted)" }}>
+            Aplikasi ini memproses data pribadi dan data keuangan anggota (simpanan, pinjaman, potongan gaji) untuk menjalankan kegiatan koperasi.
+            Bacalah pemberitahuan privasi tentang data yang diproses, siapa yang dapat melihatnya, lama penyimpanan, dan hak Anda.
+          </p>
+          <a href="/privasi" target="_blank" rel="noopener" className="underline font-medium">Baca Pemberitahuan Privasi</a>
+          <label className="flex items-start gap-2 text-xs">
+            <input type="checkbox" checked={privacyChecked} onChange={(e) => setPrivacyChecked(e.target.checked)} className="mt-0.5" />
+            <span>Saya telah membaca dan memahami pemberitahuan privasi tersebut.</span>
+          </label>
+          <div className="flex gap-2 justify-end">
+            <button onClick={handleLogout} className="px-3 py-1.5 rounded-lg text-xs surface-box">Keluar</button>
+            <button onClick={accept} disabled={!privacyChecked || privacySaving} className="px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50" style={{ backgroundColor: "var(--primary)", color: "var(--primary-fg)" }}>
+              {privacySaving ? "Menyimpan..." : "Lanjutkan"}
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -407,6 +457,18 @@ export default function AppShell({ user, initialSettings }: { user: SessionUser;
               Mode demo: seluruh data adalah data dummy dan direset otomatis setiap hari. Ketentuan simpan pinjam di aplikasi ini hanya contoh (referensi), bukan ketentuan resmi koperasi mana pun.
             </div>
           )}
+          {reviewer && activeTab !== "akun" && activeTab !== "pengaturan" && (
+            <div className="mb-4 text-xs px-3 py-2 rounded-lg font-medium no-print flex items-center gap-2" style={{ backgroundColor: "color-mix(in srgb, var(--info) 10%, transparent)", color: "var(--info)", border: "1px solid color-mix(in srgb, var(--info) 25%, transparent)" }}>
+              <Eye size={14} /> Mode Tinjau Admin (hanya-baca): Anda dapat melihat seluruh menu; pencatatan, persetujuan, dan pencairan tetap dilakukan pengurus sesuai perannya.
+            </div>
+          )}
+          {(user.delegated ?? []).length > 0 && (
+            <div className="mb-4 text-xs px-3 py-2 rounded-lg font-medium no-print flex items-center gap-2" style={{ backgroundColor: "color-mix(in srgb, var(--primary) 9%, transparent)", color: "var(--primary)", border: "1px solid color-mix(in srgb, var(--primary) 25%, transparent)" }}>
+              <FileSignature size={14} /> Anda memegang kuasa: {user.delegated!.map((d) => `a.n. ${ROLE_LABELS[d.role]} (${d.fromName}) s.d. ${new Date(d.endDate).toLocaleDateString("id-ID")}`).join("; ")}. Persetujuan Anda tercatat atas nama pemberi kuasa.
+            </div>
+          )}
+          {activeTab === "kuasa" && <KuasaTab userRoles={user.roles} readOnly={reviewer} />}
+          {activeTab === "beranda" && <BerandaTab user={user} items={moduleItems} coopName={settings.coopName || "KSP Syariah"} onOpen={go} />}
           {activeTab === "anggota" && <PortalAnggotaTab memberId={user.memberId} settings={settings} memberName={user.fullName} />}
           {activeTab === "sukarela" && <FormulirSukarelaTab user={user} settings={settings} />}
           {activeTab === "workflow" && <WorkflowPengurusTab userRoles={user.roles} userMemberId={user.memberId} settings={settings} />}
@@ -415,6 +477,7 @@ export default function AppShell({ user, initialSettings }: { user: SessionUser;
           {activeTab === "payroll" && <PayrollKasTab userRoles={user.roles} />}
           {activeTab === "laporan" && <LaporanTab settings={settings} userRoles={user.roles} />}
           {activeTab === "dokumentasi" && <DokumentasiTab user={user} />}
+          {activeTab === "kinerja" && <KinerjaTab />}
           {activeTab === "pengawasan" && <PengawasanTab onOpenAudit={() => go("audit")} />}
           {activeTab === "audit" && <AuditTrailTab />}
           {activeTab === "pengaturan" && <PengawasPengaturanTab userRoles={user.roles} onSettingsUpdated={refreshSettings} />}

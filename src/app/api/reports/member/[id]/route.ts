@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import * as XLSX from "xlsx";
 import { prisma } from "@/lib/prisma";
-import { getSessionUser, hasAnyRole } from "@/lib/auth";
+import { getSessionUser, canView } from "@/lib/auth";
 
 /** GET /api/reports/member/:id[?format=xlsx] — kartu anggota / e-Statement. */
 export async function GET(req: NextRequest, context: { params: Promise<{ id: string }> }) {
@@ -9,7 +9,7 @@ export async function GET(req: NextRequest, context: { params: Promise<{ id: str
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { id } = await context.params;
-  const isOfficer = hasAnyRole(user, ["BENDAHARA", "SEKRETARIS", "VERIFIKATUR", "KETUA", "WAKIL_KETUA", "PENGAWAS"]);
+  const isOfficer = canView(user, ["BENDAHARA", "SEKRETARIS", "VERIFIKATUR", "KETUA", "WAKIL_KETUA", "PENGAWAS"]);
   if (!isOfficer && user.memberId !== id) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }

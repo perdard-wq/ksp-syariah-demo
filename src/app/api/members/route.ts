@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { getSessionUser, hasAnyRole } from "@/lib/auth";
+import { getSessionUser, hasAnyRole, canView } from "@/lib/auth";
 import { errorResponse } from "@/lib/api";
 import { createMember } from "@/lib/services/members";
 
@@ -11,7 +11,7 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  if (!hasAnyRole(user, ["ADMIN", "SEKRETARIS", "VERIFIKATUR", "KETUA", "WAKIL_KETUA", "BENDAHARA", "PENGAWAS"])) {
+  if (!canView(user, ["ADMIN", "SEKRETARIS", "VERIFIKATUR", "KETUA", "WAKIL_KETUA", "BENDAHARA", "PENGAWAS"])) {
     if (!user.memberId) return NextResponse.json({ members: [] });
     const self = await prisma.member.findUnique({
       where: { id: user.memberId },
@@ -60,7 +60,7 @@ const createMemberSchema = z.object({
 
 export async function POST(req: NextRequest) {
   const user = await getSessionUser();
-  if (!hasAnyRole(user, ["ADMIN", "SEKRETARIS"])) {
+  if (!hasAnyRole(user, ["SEKRETARIS"])) {
     return NextResponse.json({ error: "Hanya Sekretaris/Admin yang dapat menambah anggota" }, { status: 403 });
   }
 

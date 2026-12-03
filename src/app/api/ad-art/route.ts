@@ -2,7 +2,7 @@ import { promises as fs } from "fs";
 import path from "path";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSessionUser, hasAnyRole } from "@/lib/auth";
+import { getSessionUser, hasOwnRole } from "@/lib/auth";
 import { logAudit } from "@/lib/audit";
 import { demoBlocked } from "@/lib/demo";
 
@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
   const demo = demoBlocked("Unggah AD/ART");
   if (demo) return demo;
   const user = await getSessionUser();
-  if (!user || !hasAnyRole(user, ["KETUA", "SEKRETARIS"])) {
+  if (!user || !hasOwnRole(user, ["KETUA", "SEKRETARIS"])) {
     return NextResponse.json({ error: "Hanya Ketua/Sekretaris yang dapat mengunggah AD/ART" }, { status: 403 });
   }
 

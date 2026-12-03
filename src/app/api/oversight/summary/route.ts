@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSessionUser, hasAnyRole } from "@/lib/auth";
+import { getSessionUser, canView } from "@/lib/auth";
 import { endOfPeriod, getLockedThrough } from "@/lib/accounting";
 import { computeAllowance, listFixedAssets, periodOf } from "@/lib/services/closing";
 import { reportingSchedule } from "@/lib/services/statements";
@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
  */
 export async function GET() {
   const user = await getSessionUser();
-  if (!hasAnyRole(user, ["PENGAWAS", "KETUA"])) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!canView(user, ["PENGAWAS", "KETUA"])) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const now = new Date();
   const staleLimit = new Date(now.getTime() - 7 * 24 * 3600 * 1000);

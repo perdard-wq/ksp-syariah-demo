@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { getSessionUser, hasAnyRole } from "@/lib/auth";
+import { getSessionUser, hasAnyRole, canView } from "@/lib/auth";
 import { errorResponse } from "@/lib/api";
 import { LONG_TX } from "@/lib/services/errors";
 import { previewExit, processExit } from "@/lib/services/exit";
@@ -9,7 +9,7 @@ import { previewExit, processExit } from "@/lib/services/exit";
 /** GET: pratinjau pencairan simpanan pegawai keluar. */
 export async function GET(_req: NextRequest, context: { params: Promise<{ id: string }> }) {
   const user = await getSessionUser();
-  if (!hasAnyRole(user, ["BENDAHARA", "SEKRETARIS", "KETUA", "PENGAWAS"])) {
+  if (!canView(user, ["BENDAHARA", "SEKRETARIS", "KETUA", "PENGAWAS"])) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const { id } = await context.params;

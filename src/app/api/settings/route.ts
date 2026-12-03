@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { getSessionUser, hasAnyRole } from "@/lib/auth";
+import { getSessionUser, hasOwnRole } from "@/lib/auth";
 import { logAudit } from "@/lib/audit";
 import { SHU_ALLOCATION_KEYS } from "@/lib/settings";
 
@@ -27,7 +27,7 @@ const updateSchema = z.object({
 
 export async function PUT(req: NextRequest) {
   const user = await getSessionUser();
-  if (!hasAnyRole(user, ["KETUA", "SEKRETARIS", "BENDAHARA"])) {
+  if (!hasOwnRole(user, ["KETUA", "SEKRETARIS", "BENDAHARA"])) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -45,7 +45,7 @@ export async function PUT(req: NextRequest) {
   for (const item of parsed.data.updates) {
     const def = byKey.get(item.key);
     if (!def) return NextResponse.json({ error: `Parameter tidak dikenal: ${item.key}` }, { status: 400 });
-    if (READ_ONLY.has(item.key)) continue;
+    if (READ_ONLY.has(item.key) || def.category === "INTERNAL") continue; // INTERNAL: diatur lewat menu khusus
     if (def.valueType === "NUMBER" || def.valueType === "PERCENT") {
       const n = Number(item.value);
       if (item.value.trim() === "" || Number.isNaN(n) || n < 0) {
@@ -69,7 +69,7 @@ export async function PUT(req: NextRequest) {
     );
   }
 
-  const updates = parsed.data.updates.filter((u) => !READ_ONLY.has(u.key) && byKey.get(u.key)?.value !== u.value);
+  const updates = parsed.data.updates.filter((u) => !READ_ONLY.has(u.key) && byKey.get(u.key)?.category !== "INTERNAL" && byKey.get(u.key)?.value !== u.value);
 
   await prisma.$transaction(async (tx) => {
     for (const item of updates) {

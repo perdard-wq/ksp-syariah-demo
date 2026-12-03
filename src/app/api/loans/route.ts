@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { getSessionUser, hasAnyRole } from "@/lib/auth";
+import { getSessionUser, canView } from "@/lib/auth";
 import { applyLoan } from "@/lib/services/loans";
 import { errorResponse } from "@/lib/api";
 
@@ -12,8 +12,7 @@ export async function GET(req: NextRequest) {
   }
 
   const scope = req.nextUrl.searchParams.get("scope");
-  const isOfficer = hasAnyRole(user, [
-    "ADMIN",
+  const isOfficer = canView(user, [
     "SEKRETARIS",
     "VERIFIKATUR",
     "KETUA",

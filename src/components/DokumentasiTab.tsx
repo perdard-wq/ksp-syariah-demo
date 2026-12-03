@@ -36,7 +36,7 @@ const today = () => {
 
 /** Bukti dokumentasi approval / kegiatan / aktivitas pengurus (foto & PDF). */
 export default function DokumentasiTab({ user }: { user: SessionUser }) {
-  const canUpload = user.roles.some((r) => ["ADMIN", "KETUA", "WAKIL_KETUA", "BENDAHARA", "SEKRETARIS", "VERIFIKATUR"].includes(r));
+  const canUpload = user.roles.some((r) => ["KETUA", "WAKIL_KETUA", "BENDAHARA", "SEKRETARIS", "VERIFIKATUR"].includes(r));
   const [docs, setDocs] = useState<Doc[]>([]);
   const [filter, setFilter] = useState("");
   const [category, setCategory] = useState("APPROVAL");

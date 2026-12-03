@@ -34,7 +34,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 /** Pelaporan ODS Mandiri: keputusan pelaporan, jadwal & status, paket siap unggah (Excel/JSON), dan bukti penyampaian. */
 export default function OdsTab({ userRoles }: { userRoles: AppRole[] }) {
-  const has = (r: string) => userRoles.includes(r as AppRole) || userRoles.includes("ADMIN");
+  const has = (r: string) => userRoles.includes(r as AppRole);
   const canDecide = has("KETUA") || has("SEKRETARIS") || has("PENGAWAS");
   const canSubmit = has("KETUA") || has("BENDAHARA") || has("SEKRETARIS");
   const isKetua = has("KETUA");

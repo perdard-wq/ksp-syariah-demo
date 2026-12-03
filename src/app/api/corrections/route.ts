@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { getSessionUser, hasAnyRole } from "@/lib/auth";
+import { getSessionUser, hasAnyRole, canView } from "@/lib/auth";
 import { errorResponse } from "@/lib/api";
 import { reverseCashTransaction, reverseSavingTransaction } from "@/lib/services/ledger";
 
 /** GET /api/corrections — transaksi simpanan manual terakhir yang dapat dikoreksi (Bendahara). */
 export async function GET() {
   const user = await getSessionUser();
-  if (!hasAnyRole(user, ["BENDAHARA"])) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!canView(user, ["BENDAHARA"])) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const manualIds = (await prisma.journalEntry.findMany({ where: { referenceType: "SAVING_TX" }, select: { referenceId: true }, orderBy: { date: "desc" }, take: 200 }))
     .map((j) => j.referenceId)
     .filter((x): x is string => !!x);

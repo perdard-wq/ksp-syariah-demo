@@ -81,11 +81,11 @@ export default function WorkflowPengurusTab({
     loadLoans();
   }, []);
 
-  const canVerify = userRoles.includes("VERIFIKATUR") || userRoles.includes("ADMIN");
+  const canVerify = userRoles.includes("VERIFIKATUR");
   // SOP Pasal 5.2: bila Ketua berhalangan, Wakil Ketua atau Sekretaris dapat menandatangani
   const canApprove =
-    userRoles.includes("KETUA") || userRoles.includes("WAKIL_KETUA") || userRoles.includes("SEKRETARIS") || userRoles.includes("ADMIN");
-  const canDisburse = userRoles.includes("BENDAHARA") || userRoles.includes("ADMIN");
+    userRoles.includes("KETUA") || userRoles.includes("WAKIL_KETUA") || userRoles.includes("SEKRETARIS");
+  const canDisburse = userRoles.includes("BENDAHARA");
 
   async function runAction(
     loan: LoanRow,
@@ -271,7 +271,7 @@ export default function WorkflowPengurusTab({
           </thead>
           <tbody className="divide-y" style={{ borderColor: "var(--border)" }}>
             {filtered.map((l) => {
-              const isSelf = l.memberId === userMemberId && !userRoles.includes("ADMIN");
+              const isSelf = l.memberId === userMemberId;
               return (
                 <tr key={l.id}>
                   <td className="py-3 px-3">

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { getSessionUser, hasAnyRole } from "@/lib/auth";
+import { getSessionUser, hasAnyRole, canView } from "@/lib/auth";
 import { errorResponse } from "@/lib/api";
 import { createOfficeLoan } from "@/lib/services/officeLoans";
 
@@ -10,7 +10,7 @@ const VIEW_ROLES = ["SEKRETARIS", "BENDAHARA", "KETUA", "WAKIL_KETUA", "PENGAWAS
 /** GET /api/office-loans — daftar pinjaman kantor beserta riwayat pembayaran. */
 export async function GET() {
   const user = await getSessionUser();
-  if (!hasAnyRole(user, [...VIEW_ROLES])) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!canView(user, [...VIEW_ROLES])) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const loans = await prisma.officeLoan.findMany({
     include: { payments: { orderBy: { paidAt: "asc" } } },
     orderBy: { appliedAt: "desc" },

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { getSessionUser, hasAnyRole } from "@/lib/auth";
+import { getSessionUser, canView } from "@/lib/auth";
 import { errorResponse } from "@/lib/api";
 import { createVoluntaryRequest } from "@/lib/services/voluntary";
 
@@ -11,7 +11,7 @@ const OFFICER = ["BENDAHARA", "SEKRETARIS", "KETUA", "WAKIL_KETUA", "PENGAWAS", 
 export async function GET() {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const officer = hasAnyRole(user, [...OFFICER]);
+  const officer = canView(user, [...OFFICER]);
   if (!officer && !user.memberId) return NextResponse.json({ requests: [] });
   const requests = await prisma.voluntarySavingRequest.findMany({
     where: officer ? {} : { memberId: user.memberId! },

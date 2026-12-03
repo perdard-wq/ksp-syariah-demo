@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { getSessionUser, hasAnyRole } from "@/lib/auth";
+import { getSessionUser, canView } from "@/lib/auth";
 import { errorResponse } from "@/lib/api";
 import { createCashAccount, listCashAccounts } from "@/lib/services/cashAccounts";
 
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 /** GET /api/cash-accounts[?all=1] — daftar rekening kas/bank + saldo + rekonsiliasi terakhir. */
 export async function GET(req: NextRequest) {
   const user = await getSessionUser();
-  if (!hasAnyRole(user, ["BENDAHARA", "KETUA", "WAKIL_KETUA", "PENGAWAS", "SEKRETARIS", "VERIFIKATUR"])) {
+  if (!canView(user, ["BENDAHARA", "KETUA", "WAKIL_KETUA", "PENGAWAS", "SEKRETARIS", "VERIFIKATUR"])) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const accounts = await listCashAccounts(prisma, { includeInactive: req.nextUrl.searchParams.get("all") === "1" });
