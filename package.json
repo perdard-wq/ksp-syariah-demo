@@ -1,6 +1,7 @@
 {
   "name": "proyek-ai-pertama",
-  "version": "1.0.0",
+  "version": "1.17.0",
+  "releaseDate": "03-12-2026",
   "description": "",
   "main": "index.js",
   "directories": {
@@ -16,7 +17,8 @@
     "db:seed": "tsx prisma/seed.ts",
     "db:demo": "tsx prisma/seed-demo-sep-nov.ts",
     "report:demo": "tsx scripts/demo-report.ts",
-    "backup": "bash scripts/backup-db.sh"
+    "backup": "bash scripts/backup-db.sh",
+    "rilis": "node scripts/rilis.mjs"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

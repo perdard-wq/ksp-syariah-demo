@@ -39,7 +39,7 @@ interface Report {
   };
   danaKebajikan: { opening: number; sources: Array<{ label: string; amount: number }>; uses: Array<{ label: string; amount: number }>; closing: number; nonHalalBalance: number };
   calk: {
-    general: { name: string; address: string; legal: string; kuk: number; members: Array<{ status: string; _count: number }> };
+    general: { name: string; address: string; legal: string; kuk: number; membersText: string };
     basis: string[];
     policies: string[];
     cashAccounts: Array<{ code: string; label: string; kind: string; bankName: string | null; accountNumber: string | null; isSyariah: boolean; balance: number }>;
@@ -305,7 +305,7 @@ export default function LaporanKeuanganLengkap({ settings }: { settings: Record<
             <div className="space-y-3">
               <div>
                 <div className="font-medium">a. Umum</div>
-                <p>{r.calk.general.name} — {r.calk.general.legal}. {r.calk.general.address}. Kategori Usaha Koperasi: KUK {r.calk.general.kuk}. Anggota: {r.calk.general.members.map((m) => `${m.status === "ACTIVE" ? "aktif" : m.status === "INACTIVE" ? "keluar" : "nonaktif"} ${m._count}`).join(", ")}.</p>
+                <p>{r.calk.general.name} — {r.calk.general.legal}. {r.calk.general.address}. Kategori Usaha Koperasi: KUK {r.calk.general.kuk}. Anggota: {r.calk.general.membersText}.</p>
               </div>
               <div>
                 <div className="font-medium">b. Dasar penyusunan</div>

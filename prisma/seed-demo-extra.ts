@@ -16,7 +16,8 @@ import type { AppRole, DelegatedRole, SessionUser } from "../src/lib/roles";
 import { LONG_TX } from "../src/lib/services/errors";
 import { recordSavingTransaction } from "../src/lib/services/ledger";
 import { applyLoan, transitionLoan } from "../src/lib/services/loans";
-import { createMember } from "../src/lib/services/members";
+import { createMember, updateMember } from "../src/lib/services/members";
+import { processExit } from "../src/lib/services/exit";
 import { actOnDelegation, createDelegation } from "../src/lib/services/delegations";
 import { recordOdsDecision, recordOdsSubmission } from "../src/lib/services/ods";
 import { lockPeriod, runMonthEnd } from "../src/lib/services/closing";
@@ -109,6 +110,30 @@ async function main() {
   for (const [type, at, no] of [["TW1", "2026-04-14T10:00:00", "ODS-DEMO-TW1"], ["SEM1", "2026-07-21T10:00:00", "ODS-DEMO-SEM1"], ["TW3", "2026-10-16T10:00:00", "ODS-DEMO-TW3"]] as const) {
     await safe(`penyampaian ${type}`, () => tx((t) => recordOdsSubmission(t, { actor: sekretaris, type, year: 2026, submittedAt: d(at), receiptNo: no, channel: "ODS_MANDIRI" })));
   }
+
+  console.log("\n[J] Status anggota: pensiun, mutasi, mengundurkan diri, dan rencana keluar");
+  await safe("ANG-015 Slamet Riyadi (anggota lama) pensiun 28-11-2026", async () => {
+    const m = await tx((t) => createMember(t, { actor: sekretaris, memberNumber: "ANG-015", employeeId: "19681120", fullName: "Slamet Riyadi", department: "Umum", phone: "0812000015", joinDate: d("2012-03-01T09:00:00"), employmentType: "ASN", positionCode: "AT", contractEndDate: d("2026-11-30T23:59:59"), monthlyVoluntarySaving: 0 }));
+    await tx(async (t) => {
+      await recordSavingTransaction(t, { actor: bendahara, memberId: m.id, type: "POKOK", direction: "DEPOSIT", amount: 50000, description: "Saldo pindahan simpanan pokok", at: d("2026-09-01T09:00:00") });
+      await recordSavingTransaction(t, { actor: bendahara, memberId: m.id, type: "WAJIB", direction: "DEPOSIT", amount: 2400000, description: "Saldo pindahan simpanan wajib", at: d("2026-09-01T09:05:00") });
+    });
+    await tx((t) => processExit(t, { actor: bendahara, memberId: m.id, reason: "PENSIUN", note: "Purnabakti (batas usia pensiun)", at: d("2026-11-28T10:00:00") }));
+  });
+  await safe("ANG-013 Rudi Hartono mutasi 30-11-2026", async () => {
+    const id = await memberIdOf("ANG-013");
+    await tx((t) => processExit(t, { actor: bendahara, memberId: id, reason: "PINDAH", note: "Mutasi ke kantor wilayah lain (contoh)", at: d("2026-11-30T10:00:00") }));
+  });
+  await safe("ANG-012 Maya Sari mengundurkan diri 27-11-2026", async () => {
+    const id = await memberIdOf("ANG-012");
+    await tx((t) => processExit(t, { actor: bendahara, memberId: id, reason: "MENGUNDURKAN_DIRI", note: "Atas permintaan sendiri", at: d("2026-11-27T10:00:00") }));
+  });
+  await safe("Sutrisno akan pensiun 31-03-2027 (pinjaman berjalan melewati tanggal itu)", async () =>
+    tx((t) => updateMember(t, { actor: sekretaris, memberId: pengawas.memberId!, contractEndDate: d("2027-03-31T23:59:59"), plannedExitReason: "PENSIUN" }))
+  );
+  await safe("Lina Marlina akan mutasi 31-01-2027", async () =>
+    tx(async (t) => updateMember(t, { actor: sekretaris, memberId: await memberIdOf("ANG-010"), contractEndDate: d("2027-01-31T23:59:59"), plannedExitReason: "PINDAH" }))
+  );
 
   console.log("\n[H] Tutup buku September & Oktober 2026");
   for (const period of ["2026-09", "2026-10"]) {

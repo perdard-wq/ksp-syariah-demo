@@ -1,6 +1,7 @@
 import { Prisma, PrismaClient } from "@prisma/client";
 import { buildFinancialStatements } from "./statements";
 import { odsStatus } from "./ods";
+import { EXIT_REASON_INFO } from "../memberStatus";
 import { KINERJA_PARAM_KEY, PARAM_DEFS, TARGET_DEFS, describeRule, gradeRule, mergeParams, type KinerjaParams, type Rule } from "../kinerjaParams";
 
 type Db = PrismaClient | Prisma.TransactionClient;
@@ -122,6 +123,10 @@ export async function buildKinerja(db: Db, p: { year: number; now?: Date; params
     db.member.count({ where: { joinDate: { gte: yearStart, lte: asOf } } }),
     db.member.count({ where: { exitDate: { gte: yearStart, lte: asOf } } }),
   ]);
+  const exitRows = await db.member.groupBy({ by: ["exitReason"], where: { exitDate: { gte: yearStart, lte: asOf } }, _count: true });
+  const exitNote = exitRows.length
+    ? ` (${exitRows.map((r) => `${(EXIT_REASON_INFO[(r.exitReason ?? "LAINNYA") as keyof typeof EXIT_REASON_INFO] ?? EXIT_REASON_INFO.LAINNYA).label.toLowerCase()} ${r._count}`).join(", ")})`
+    : "";
   const borrowers = new Set(activeLoans.map((l) => l.memberId)).size;
 
   // ---- Seri bulanan: penyaluran, pendapatan, beban ------------------------------------
@@ -176,7 +181,7 @@ export async function buildKinerja(db: Db, p: { year: number; now?: Date; params
   const growth = assetsOpening ? pct(totalAssets - assetsOpening, assetsOpening) : null;
   add({ key: "tumbuhAset", aspect: "Rentabilitas & Pertumbuhan", label: "Pertumbuhan aset sejak awal tahun", value: growth, unit: "pct", status: grade(growth, (x) => x >= 0, (x) => x >= -5), target: "≥ 0% baik · turun ≤ 5% cukup", formula: "(Aset tanggal acuan − Aset 1 Januari) ÷ Aset 1 Januari" });
   const memberGrowth = membersAtStart ? pct(joined - exited, membersAtStart) : null;
-  add({ key: "tumbuhAnggota", aspect: "Rentabilitas & Pertumbuhan", label: "Pertumbuhan bersih anggota", value: memberGrowth, unit: "pct", status: grade(memberGrowth, (x) => x >= 0, (x) => x >= -5), target: "≥ 0% baik", formula: "(Anggota masuk − keluar) ÷ Anggota 1 Januari", note: `${joined} masuk, ${exited} keluar` });
+  add({ key: "tumbuhAnggota", aspect: "Rentabilitas & Pertumbuhan", label: "Pertumbuhan bersih anggota", value: memberGrowth, unit: "pct", status: grade(memberGrowth, (x) => x >= 0, (x) => x >= -5), target: "≥ 0% baik", formula: "(Anggota masuk − keluar) ÷ Anggota 1 Januari", note: `${joined} masuk, ${exited} keluar${exitNote}` });
   const revShare = pct(revAnggota, totalRevenue);
   add({ key: "jatidiri", aspect: "Jatidiri Koperasi", label: "Pendapatan dari pelayanan kepada anggota", value: totalRevenue ? revShare : null, unit: "pct", status: totalRevenue ? grade(revShare, (x) => x >= 90, (x) => x >= 75) : "NA", target: "≥ 90% baik · 75–90% cukup", formula: "Pendapatan dari anggota ÷ Total pendapatan" });
   const partisipasi = pct(borrowers, activeMembers);

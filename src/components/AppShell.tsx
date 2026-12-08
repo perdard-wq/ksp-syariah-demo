@@ -335,6 +335,9 @@ export default function AppShell({ user, initialSettings, needsPrivacyAck = fals
           </div>
         )}
       </div>
+      <div className="mt-1.5 text-center text-[10px] tabular-nums" style={{ color: "var(--sidebar-muted)" }} title="Riwayat perubahan: CHANGELOG.md">
+        v{process.env.NEXT_PUBLIC_APP_VERSION}{!compact && process.env.NEXT_PUBLIC_APP_RELEASE ? ` · ${process.env.NEXT_PUBLIC_APP_RELEASE}` : ""}
+      </div>
     </div>
   );
 

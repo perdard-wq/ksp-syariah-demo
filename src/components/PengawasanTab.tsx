@@ -20,7 +20,7 @@ import { formatDateId, formatRupiah } from "@/lib/format";
 
 interface Summary {
   generatedAt: string;
-  members: { active: number; leave: number; exited: number };
+  members: { active: number; leave: number; exited: number; upcoming?: number; text?: string; exitBy?: Record<string, number> };
   savings: { pokok: number; wajib: number; sukarela: number };
   loans: { cashCount: number; cashOutstanding: number; goodsCount: number; goodsOutstanding: number; officeCount: number; officeOutstanding: number; overdueCount: number; overdueAmount: number };
   pipeline: { diajukan: number; terverifikasi: number; disetujui: number; formulirSukarela: number };
@@ -137,7 +137,7 @@ export default function PengawasanTab({ onOpenAudit }: { onOpenAudit: () => void
       )}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Stat label="Anggota aktif" value={String(s.members.active)} sub={`${s.members.leave} nonaktif • ${s.members.exited} keluar`} />
+        <Stat label="Anggota aktif" value={String(s.members.active)} sub={[s.members.leave ? `${s.members.leave} cuti` : "", s.members.upcoming ? `${s.members.upcoming} akan keluar` : "", s.members.exited ? `${s.members.exited} telah keluar${s.members.exitBy && Object.keys(s.members.exitBy).length ? ` (${Object.entries(s.members.exitBy).map(([k, v]) => `${k.toLowerCase()} ${v}`).join(", ")})` : ""}` : ""].filter(Boolean).join(" • ") || "tidak ada yang cuti/keluar"} />
         <Stat label="Total simpanan" value={formatRupiah(totalSaving)} sub={`Pokok ${formatRupiah(s.savings.pokok)} • Wajib ${formatRupiah(s.savings.wajib)}`} accent="accent" />
         <Stat label="Piutang pinjaman anggota" value={formatRupiah(s.loans.cashOutstanding + s.loans.goodsOutstanding)} sub={`${s.loans.cashCount} pribadi • ${s.loans.goodsCount} barang`} accent="info" />
         <Stat

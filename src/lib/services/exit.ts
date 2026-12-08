@@ -11,8 +11,9 @@ import { IN_PROCESS_STATUSES } from "./plafon";
 type Tx = Prisma.TransactionClient;
 type Db = Tx | PrismaClient;
 
-export const EXIT_REASONS = { PINDAH: "Pindah tugas / mutasi", PENSIUN: "Pensiun", LAINNYA: "Lainnya" } as const;
-export type ExitReason = keyof typeof EXIT_REASONS;
+import { EXIT_REASON_INFO, type ExitReason } from "../memberStatus";
+export type { ExitReason } from "../memberStatus";
+export const EXIT_REASONS = Object.fromEntries(Object.entries(EXIT_REASON_INFO).map(([k, v]) => [k, v.long])) as Record<ExitReason, string>;
 
 export interface ExitPreview {
   member: { id: string; memberNumber: string; fullName: string; status: string };
@@ -71,7 +72,9 @@ export async function previewExit(db: Db, memberId: string): Promise<ExitPreview
 export async function processExit(tx: Tx, p: { actor: SessionUser; memberId: string; reason: ExitReason; note?: string; at?: Date; cashAccountCode?: string }) {
   const at = p.at ?? new Date();
   const cash = (await resolveCashAccount(tx, p.cashAccountCode)).code;
-  if (p.reason === "LAINNYA" && !p.note?.trim()) throw badRequest("Keterangan wajib diisi untuk alasan Lainnya");
+  const info = EXIT_REASON_INFO[p.reason];
+  if (!info) throw badRequest("Alasan keluar tidak dikenal");
+  if (info.noteRequired && (p.note?.trim().length ?? 0) < 3) throw badRequest(`Keterangan wajib diisi untuk alasan "${info.label}" — ${info.hint}`);
   const preview = await previewExit(tx, p.memberId);
   if (!preview.canProcess) throw badRequest(preview.blockReason!);
 
@@ -111,7 +114,7 @@ export async function processExit(tx: Tx, p: { actor: SessionUser; memberId: str
   await postJournalEntry(tx, {
     businessUnitId: unit.id,
     date: at,
-    description: `Pencairan simpanan pegawai keluar (${reasonLabel}) — ${preview.member.memberNumber} ${preview.member.fullName}`,
+    description: `Pencairan simpanan anggota keluar (${info.label}) — ${preview.member.memberNumber} ${preview.member.fullName}${p.reason === "MENINGGAL" ? " (dibayarkan kepada ahli waris)" : ""}`,
     referenceType: "MEMBER_EXIT",
     referenceId: p.memberId,
     createdById: p.actor.id,
@@ -133,7 +136,7 @@ export async function processExit(tx: Tx, p: { actor: SessionUser; memberId: str
   // 5. Status anggota & akun login
   await tx.member.update({
     where: { id: p.memberId },
-    data: { status: "INACTIVE", exitDate: at, exitReason: p.reason, monthlyVoluntarySaving: 0 },
+    data: { status: "INACTIVE", exitDate: at, exitReason: p.reason, exitNote: p.note?.trim().slice(0, 300) || null, monthlyVoluntarySaving: 0 },
   });
   await tx.user.updateMany({ where: { memberId: p.memberId }, data: { isActive: false } });
 

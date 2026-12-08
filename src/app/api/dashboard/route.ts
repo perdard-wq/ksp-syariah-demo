@@ -40,6 +40,12 @@ export async function GET() {
       })
     );
   }
+  if (is(["SEKRETARIS", "BENDAHARA"])) {
+    const soon = new Date(now.getTime() + 90 * 86400000);
+    jobs.push(prisma.member.count({ where: { status: { not: "INACTIVE" }, contractEndDate: { lt: now } } }).then((n) => add("members", n, "anggota lewat akhir masa kerja — proses keluar")));
+    jobs.push(prisma.member.count({ where: { status: { not: "INACTIVE" }, contractEndDate: { gte: now, lte: soon } } }).then((n) => add("members", n, "anggota akan pensiun/mutasi/berakhir kontrak ≤ 3 bulan")));
+  }
+  jobs.push(prisma.approvalDelegation.count({ where: { fromUserId: user.id, status: "MENUNGGU" } }).then((n) => add("kuasa", n, "permohonan kuasa menunggu keputusan Anda")));
   if (is(["SEKRETARIS", "ADMIN"])) jobs.push(prisma.user.count({ where: { isActive: true, lockedUntil: { gt: now } } }).then((n) => add("akun", n, "akun terkunci karena salah password")));
   if (user.memberId) {
     jobs.push(

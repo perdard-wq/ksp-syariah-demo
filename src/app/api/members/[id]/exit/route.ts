@@ -5,6 +5,7 @@ import { getSessionUser, hasAnyRole, canView } from "@/lib/auth";
 import { errorResponse } from "@/lib/api";
 import { LONG_TX } from "@/lib/services/errors";
 import { previewExit, processExit } from "@/lib/services/exit";
+import { EXIT_REASON_KEYS, type ExitReason } from "@/lib/memberStatus";
 
 /** GET: pratinjau pencairan simpanan pegawai keluar. */
 export async function GET(_req: NextRequest, context: { params: Promise<{ id: string }> }) {
@@ -21,7 +22,7 @@ export async function GET(_req: NextRequest, context: { params: Promise<{ id: st
 }
 
 const schema = z.object({
-  reason: z.enum(["PINDAH", "PENSIUN", "LAINNYA"]),
+  reason: z.enum(EXIT_REASON_KEYS as [ExitReason, ...ExitReason[]]),
   note: z.string().max(300).optional(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 });

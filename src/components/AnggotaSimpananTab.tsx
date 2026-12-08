@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { formatDateId, formatRupiah } from "@/lib/format";
 import { rowsToMigrationItems } from "@/lib/migration-columns";
 import MemberEditModal, { type PositionOption } from "./MemberEditModal";
 import MemberExitModal from "./MemberExitModal";
 import CashAccountSelect from "./CashAccountSelect";
 import type { AppRole } from "@/lib/auth";
+import MemberStatusBadge from "./MemberStatusBadge";
+import { STATUS_GROUPS, memberStatusInfo, type StatusGroup } from "@/lib/memberStatus";
 
 interface SavTx {
   id: string;
@@ -35,6 +37,9 @@ interface MemberRow {
   monthlyVoluntarySaving: number;
   payrollGroup: string | null;
   exitReason: string | null;
+  exitDate?: string | null;
+  exitNote?: string | null;
+  plannedExitReason?: string | null;
   savingAccounts: Array<{ type: string; balance: number }>;
   loans: Array<{ id: string; type: string; remainingPrincipal: number }>;
 }
@@ -56,7 +61,16 @@ export default function AnggotaSimpananTab({ userRoles }: { userRoles: AppRole[]
   const [positions, setPositions] = useState<PositionOption[]>([]);
   const [editing, setEditing] = useState<MemberRow | null>(null);
   const [exiting, setExiting] = useState<MemberRow | null>(null);
-  const [showInactive, setShowInactive] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<"ANGGOTA" | "SEMUA" | StatusGroup>("ANGGOTA");
+  const groupCount = useMemo(() => {
+    const c: Record<string, number> = { ANGGOTA: 0, SEMUA: members.length };
+    for (const m of members) {
+      const s = memberStatusInfo(m);
+      c[s.group] = (c[s.group] ?? 0) + 1;
+      if (s.isMember) c.ANGGOTA++;
+    }
+    return c;
+  }, [members]);
 
   // Form transaksi simpanan
   const [savMemberId, setSavMemberId] = useState("");
@@ -280,10 +294,20 @@ export default function AnggotaSimpananTab({ userRoles }: { userRoles: AppRole[]
           <div className="lg:col-span-2 card-box rounded-xl p-5 overflow-x-auto">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <h3 className="font-semibold text-sm">Daftar Anggota Koperasi</h3>
-              <label className="flex items-center gap-1.5 text-xs">
-                <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />
-                Tampilkan yang sudah keluar
-              </label>
+              <div className="flex flex-wrap gap-1.5 text-[11px]" role="group" aria-label="Saring status anggota">
+                {[{ key: "ANGGOTA", label: "Anggota (aktif + cuti)" }, ...STATUS_GROUPS, { key: "SEMUA", label: "Semua" }].map((g) => {
+                  const on = statusFilter === g.key;
+                  const cnt = groupCount[g.key] ?? 0;
+                  if (!cnt && !on && g.key !== "ANGGOTA" && g.key !== "SEMUA") return null;
+                  return (
+                    <button key={g.key} onClick={() => setStatusFilter(g.key as typeof statusFilter)} aria-pressed={on}
+                      className="px-2.5 py-1 rounded-full cursor-pointer font-medium"
+                      style={on ? { backgroundColor: "var(--primary)", color: "var(--primary-fg)" } : { border: "1px solid var(--border)" }}>
+                      {g.label} <span style={{ opacity: 0.75 }}>{cnt}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
             <table className="w-full text-left text-xs">
               <thead className="surface-box">
@@ -299,7 +323,11 @@ export default function AnggotaSimpananTab({ userRoles }: { userRoles: AppRole[]
               </thead>
               <tbody className="divide-y" style={{ borderColor: "var(--border)" }}>
                 {members
-                  .filter((m) => showInactive || m.status !== "INACTIVE")
+                  .filter((m) => {
+                    if (statusFilter === "SEMUA") return true;
+                    const s = memberStatusInfo(m);
+                    return statusFilter === "ANGGOTA" ? s.isMember : s.group === statusFilter;
+                  })
                   .map((m) => {
                     const totSav = m.savingAccounts.reduce((s, a) => s + a.balance, 0);
                     const totLoan = m.loans.reduce((s, l) => s + l.remainingPrincipal, 0);
@@ -317,22 +345,24 @@ export default function AnggotaSimpananTab({ userRoles }: { userRoles: AppRole[]
                         <td className="py-2.5 px-2.5">
                           <div>{m.employmentType === "OUTSOURCING" ? "Outsourcing" : m.employmentType === "PPNPN" ? "PPNPN" : "ASN"}</div>
                           <div style={{ color: m.position ? "var(--muted)" : "var(--warning)" }}>{m.position?.name ?? "Jabatan belum diisi"}</div>
-                          {(m.employmentType === "OUTSOURCING" || m.contractEndDate) && (
-                            <div style={{ color: m.contractEndDate ? "var(--muted)" : "var(--error)" }}>
-                              Masa kerja s.d. {m.contractEndDate ? formatDateId(m.contractEndDate) : "—"}
-                            </div>
+                          {m.employmentType === "OUTSOURCING" && !m.contractEndDate && (
+                            <div style={{ color: "var(--error)" }}>Akhir kontrak belum diisi</div>
                           )}
                         </td>
                         <td className="py-2.5 px-2.5 text-right tabular-nums">
-                          <div>W {formatRupiah(m.position?.mandatorySaving ?? 0)}</div>
-                          <div style={{ color: "var(--muted)" }}>S {formatRupiah(m.monthlyVoluntarySaving)}</div>
+                          {m.status === "INACTIVE" ? (
+                            <div style={{ color: "var(--muted)" }}>tidak dipotong</div>
+                          ) : (
+                            <>
+                              <div>W {formatRupiah(m.position?.mandatorySaving ?? 0)}</div>
+                              <div style={{ color: "var(--muted)" }}>S {formatRupiah(m.monthlyVoluntarySaving)}</div>
+                            </>
+                          )}
                         </td>
                         <td className="py-2.5 px-2.5 text-right tabular-nums font-medium">{formatRupiah(totSav)}</td>
                         <td className="py-2.5 px-2.5 text-right tabular-nums">{formatRupiah(totLoan)}</td>
                         <td className="py-2.5 px-2.5 text-right space-y-1">
-                          <span className="inline-block px-2 py-0.5 rounded-full text-[11px] surface-box">
-                            {active ? m.status : `KELUAR${m.exitReason ? ` (${m.exitReason})` : ""}`}
-                          </span>
+                          <MemberStatusBadge member={m} />
                           {active && (canManageMembers || canManageSavings) && (
                             <div className="flex justify-end gap-1">
                               <button onClick={() => setEditing(m)} className="px-1.5 py-0.5 rounded text-[11px] surface-box cursor-pointer">Ubah</button>
@@ -576,6 +606,7 @@ export default function AnggotaSimpananTab({ userRoles }: { userRoles: AppRole[]
       {exiting && (
         <MemberExitModal
           memberId={exiting.id}
+          plannedReason={exiting.contractEndDate ? exiting.plannedExitReason ?? (exiting.employmentType === "ASN" ? "PENSIUN" : "KONTRAK_BERAKHIR") : null}
           onClose={() => setExiting(null)}
           onDone={async (text) => {
             setExiting(null);

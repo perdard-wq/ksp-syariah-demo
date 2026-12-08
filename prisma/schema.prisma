@@ -38,7 +38,9 @@ model Member {
   monthlyVoluntarySaving Int            @default(0) // simpanan sukarela rutin yang dipotong dari gaji
   payrollGroup   String?                // kanal pembayaran gaji/TUKIN: BSI | BRI | MANDIRI | OUTSOURCING | TRANSFER
   exitDate       DateTime?
-  exitReason     String?                // PINDAH | PENSIUN | LAINNYA
+  exitReason     String?                // PENSIUN | PINDAH | MENGUNDURKAN_DIRI | KONTRAK_BERAKHIR | MENINGGAL | DIBERHENTIKAN | LAINNYA
+  exitNote       String?                // keterangan keluar: unit tujuan mutasi, dasar keputusan, ahli waris, dsb.
+  plannedExitReason String?             // rencana pada akhir masa kerja (contractEndDate): PENSIUN | PINDAH | KONTRAK_BERAKHIR | MENGUNDURKAN_DIRI | LAINNYA
   position       PositionGrade?         @relation(fields: [positionCode], references: [code])
   createdAt      DateTime               @default(now())
   updatedAt      DateTime               @updatedAt

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { formatRupiah } from "@/lib/format";
+import { EXIT_REASON_INFO, EXIT_REASON_KEYS, type ExitReason } from "@/lib/memberStatus";
 
 interface ExitPreview {
   member: { memberNumber: string; fullName: string };
@@ -15,18 +16,21 @@ interface ExitPreview {
   blockReason: string | null;
 }
 
-/** Pencairan seluruh simpanan pegawai pindah/pensiun, dipotong sisa pinjaman. */
+/** Anggota keluar (pensiun, mutasi, mengundurkan diri, dll.): pencairan seluruh simpanan, dipotong sisa pinjaman. */
 export default function MemberExitModal({
   memberId,
+  plannedReason,
   onClose,
   onDone,
 }: {
   memberId: string;
+  plannedReason?: string | null;
   onClose: () => void;
   onDone: (msg: string) => void;
 }) {
   const [preview, setPreview] = useState<ExitPreview | null>(null);
-  const [reason, setReason] = useState<"PINDAH" | "PENSIUN" | "LAINNYA">("PINDAH");
+  const [reason, setReason] = useState<ExitReason>(plannedReason && plannedReason in EXIT_REASON_INFO ? (plannedReason as ExitReason) : "PENSIUN");
+  const info = EXIT_REASON_INFO[reason];
   const [note, setNote] = useState("");
   const [date, setDate] = useState(() => {
     const t = new Date();
@@ -57,7 +61,7 @@ export default function MemberExitModal({
         setErr(d.error || "Gagal memproses");
         return;
       }
-      onDone(`${preview?.member.fullName} keluar (${reason}). Simpanan ${formatRupiah(d.result.totalSaving)} − utang ${formatRupiah(d.result.totalDebt)} = dibayarkan ${formatRupiah(d.result.netPayout)}.`);
+      onDone(`${preview?.member.fullName} tercatat keluar: ${info.label}. Simpanan ${formatRupiah(d.result.totalSaving)} − utang ${formatRupiah(d.result.totalDebt)} = dibayarkan ${formatRupiah(d.result.netPayout)}.`);
     } finally {
       setBusy(false);
     }
@@ -68,7 +72,7 @@ export default function MemberExitModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 no-print" style={{ backgroundColor: "rgba(0,0,0,0.45)" }} onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="exit-title">
       <form onSubmit={submit} onClick={(e) => e.stopPropagation()} className="card-box rounded-xl p-5 w-full max-w-lg space-y-3 shadow-lg max-h-[90vh] overflow-y-auto text-xs">
-        <h2 id="exit-title" className="font-semibold text-sm">Pegawai Keluar — Pencairan Seluruh Simpanan</h2>
+        <h2 id="exit-title" className="font-semibold text-sm">Anggota Keluar — Pencairan Seluruh Simpanan</h2>
         {!preview && !err && <p style={{ color: "var(--muted)" }}>Menghitung…</p>}
         {preview && (
           <>
@@ -85,7 +89,7 @@ export default function MemberExitModal({
                 </div>
               ))}
               <div className="flex justify-between font-bold pt-1" style={{ borderTop: "1px solid var(--border)" }}>
-                <span>Dibayarkan ke pegawai</span>
+                <span>{reason === "MENINGGAL" ? "Dibayarkan ke ahli waris" : "Dibayarkan ke anggota"}</span>
                 <span className="tabular-nums" style={{ color: preview.netPayout >= 0 ? "var(--success)" : "var(--error)" }}>{formatRupiah(preview.netPayout)}</span>
               </div>
             </div>
@@ -99,11 +103,10 @@ export default function MemberExitModal({
                 <div className="grid grid-cols-2 gap-3">
                   <label className="block">
                     <span style={{ color: "var(--muted)" }}>Alasan keluar</span>
-                    <select value={reason} onChange={(e) => setReason(e.target.value as typeof reason)} className="mt-1 w-full px-3 py-2 rounded-lg" style={{ backgroundColor: "var(--bg)", border: "1px solid var(--border)" }}>
-                      <option value="PINDAH">Pindah tugas / mutasi</option>
-                      <option value="PENSIUN">Pensiun</option>
-                      <option value="LAINNYA">Lainnya</option>
+                    <select value={reason} onChange={(e) => setReason(e.target.value as ExitReason)} className="mt-1 w-full px-3 py-2 rounded-lg" style={{ backgroundColor: "var(--bg)", border: "1px solid var(--border)" }}>
+                      {EXIT_REASON_KEYS.map((k) => <option key={k} value={k}>{EXIT_REASON_INFO[k].long}</option>)}
                     </select>
+                    {plannedReason && <span className="text-[11px]" style={{ color: "var(--muted)" }}>Terisi dari rencana keluar di data anggota.</span>}
                   </label>
                   <label className="block">
                     <span style={{ color: "var(--muted)" }}>Tanggal pencairan</span>
@@ -111,8 +114,9 @@ export default function MemberExitModal({
                   </label>
                 </div>
                 <label className="block">
-                  <span style={{ color: "var(--muted)" }}>Keterangan {reason === "LAINNYA" ? "(wajib)" : "(opsional)"}</span>
-                  <input value={note} onChange={(e) => setNote(e.target.value)} required={reason === "LAINNYA"} maxLength={300} className="mt-1 w-full px-3 py-2 rounded-lg" style={{ backgroundColor: "var(--bg)", border: "1px solid var(--border)" }} />
+                  <span style={{ color: "var(--muted)" }}>Keterangan {info.noteRequired ? "(wajib)" : "(opsional)"} — {info.hint}</span>
+                  <input value={note} onChange={(e) => setNote(e.target.value)} required={info.noteRequired} minLength={info.noteRequired ? 3 : undefined} maxLength={300}
+                    placeholder={reason === "PINDAH" ? "mis. Mutasi ke kantor wilayah X per 1 Januari" : reason === "MENINGGAL" ? "Nama ahli waris & hubungan keluarga" : reason === "DIBERHENTIKAN" ? "No./tanggal keputusan pengurus atau RAT" : ""} className="mt-1 w-full px-3 py-2 rounded-lg" style={{ backgroundColor: "var(--bg)", border: "1px solid var(--border)" }} />
                 </label>
                 <label className="block">
                   <span style={{ color: "var(--muted)" }}>Ketik <strong>{preview.member.memberNumber}</strong> untuk konfirmasi. Proses ini tidak dapat dibatalkan dari aplikasi; akun login pegawai akan dinonaktifkan.</span>

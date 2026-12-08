@@ -17,6 +17,7 @@ const patchSchema = z.object({
   positionCode: z.string().nullable().optional(),
   contractEndDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   monthlyVoluntarySaving: z.number().int().min(0).optional(),
+  plannedExitReason: z.enum(["PENSIUN", "PINDAH", "KONTRAK_BERAKHIR", "MENGUNDURKAN_DIRI", "LAINNYA"]).nullable().optional(),
 });
 
 /**

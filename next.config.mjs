@@ -1,4 +1,6 @@
 /** @type {import('next').NextConfig} */
+import { readFileSync } from "node:fs";
+const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
 const isProd = process.env.NODE_ENV === "production";
 
 const securityHeaders = [
@@ -32,6 +34,8 @@ const securityHeaders = [
 const basePath = (process.env.NEXT_PUBLIC_BASE_PATH || "").replace(/\/+$/, "");
 
 const nextConfig = {
+  // Nomor versi aplikasi (lihat CHANGELOG.md) ditampilkan di bawah menu samping
+  env: { NEXT_PUBLIC_APP_VERSION: pkg.version, NEXT_PUBLIC_APP_RELEASE: pkg.releaseDate || "" },
   ...(basePath ? { basePath } : {}),
   output: "standalone",
   poweredByHeader: false,

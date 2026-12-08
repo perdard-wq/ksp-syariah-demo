@@ -4,6 +4,7 @@ import { getSessionUser, canView } from "@/lib/auth";
 import { endOfPeriod, getLockedThrough } from "@/lib/accounting";
 import { computeAllowance, listFixedAssets, periodOf } from "@/lib/services/closing";
 import { reportingSchedule } from "@/lib/services/statements";
+import { memberStatusInfo, summarizeMemberStatuses } from "@/lib/memberStatus";
 
 export const dynamic = "force-dynamic";
 
@@ -18,9 +19,9 @@ export async function GET() {
   const now = new Date();
   const staleLimit = new Date(now.getTime() - 7 * 24 * 3600 * 1000);
 
-  const [memberGroups, savings, loans, overdueInst, officeLoans, pendingLoans, pendingForms, lastBatch, lines, noNip, osNoContract, zeroSaving, recentAudit, docsMonth] =
+  const [memberRows, savings, loans, overdueInst, officeLoans, pendingLoans, pendingForms, lastBatch, lines, noNip, osNoContract, zeroSaving, recentAudit, docsMonth] =
     await Promise.all([
-      prisma.member.groupBy({ by: ["status"], _count: true }),
+      prisma.member.findMany({ select: { status: true, exitReason: true, exitDate: true, contractEndDate: true, plannedExitReason: true, employmentType: true } }),
       prisma.savingAccount.groupBy({ by: ["type"], _sum: { balance: true } }),
       prisma.loan.findMany({
         where: { status: "DICAIRKAN" },
@@ -79,7 +80,15 @@ export async function GET() {
   ].map((r) => ({ ...r, account: accName(r.code), ledger: gl.get(r.code) ?? 0, diff: (gl.get(r.code) ?? 0) - r.sub }));
   const unreconciled = reconciliation.filter((r) => r.diff !== 0);
 
-  const count = (s: string) => memberGroups.find((g) => g.status === s)?._count ?? 0;
+  const count = (s: string) => memberRows.filter((m) => m.status === s).length;
+  const memberSummary = summarizeMemberStatuses(memberRows, now);
+  // Pinjaman berjalan yang cicilan terakhirnya melewati akhir masa kerja peminjam (pensiun/mutasi/kontrak)
+  const beyondService = (
+    await prisma.loan.findMany({
+      where: { status: "DICAIRKAN", member: { status: { not: "INACTIVE" }, contractEndDate: { not: null } } },
+      select: { loanNumber: true, member: { select: { contractEndDate: true } }, installments: { orderBy: { dueDate: "desc" }, take: 1, select: { dueDate: true } } },
+    })
+  ).filter((l) => l.installments[0] && l.member.contractEndDate && l.installments[0].dueDate > l.member.contractEndDate);
   const saving = (t: string) => savings.find((s) => s.type === t)?._sum.balance ?? 0;
   const overdueAmount = overdueInst.reduce((s, i) => s + i.amount - i.paidAmount, 0);
   const officeOverdue = officeLoans.filter((o) => o.dueDate && o.dueDate < now);
@@ -133,13 +142,19 @@ export async function GET() {
   for (const s of upcoming)
     findings.push({ level: s.days <= 7 ? "SEDANG" : "INFO", title: `Tenggat laporan ${s.label} ${s.periodYear}: ${new Date(s.due).toLocaleDateString("id-ID")} (${s.days} hari lagi)`, detail: "Unggah ke ODS Mandiri Kemenkop UKM (Permenkop UKM 2/2024), ditandatangani pengurus." });
 
+  if (memberSummary.overdue)
+    findings.push({ level: "SEDANG", title: `${memberSummary.overdue} anggota sudah lewat akhir masa kerja tetapi masih tercatat aktif`, detail: "Proses anggota keluar (menu Anggota & Simpanan → Keluar) agar simpanan dicairkan, pinjaman diperhitungkan, dan potongan gaji dihentikan." });
+  const upcomingOnly = memberRows.filter((m) => { const s = memberStatusInfo(m, now); return s.group === "AKAN_KELUAR" && s.icon === "upcoming"; }).length;
+  if (upcomingOnly) findings.push({ level: "INFO", title: `${upcomingOnly} anggota akan pensiun/mutasi/berakhir kontrak dalam 6 bulan`, detail: "Siapkan perhitungan pencairan simpanan dan pelunasan pinjaman; saring status \"Akan keluar\" di menu Anggota & Simpanan." });
+  if (beyondService.length)
+    findings.push({ level: "SEDANG", title: `${beyondService.length} pinjaman berjalan melewati akhir masa kerja peminjam`, detail: `${beyondService.map((l) => l.loanNumber).join(", ")} — sisa kewajiban diperhitungkan dengan simpanan saat keluar; pastikan simpanan mencukupi atau minta pelunasan sebelum tanggal tersebut.` });
   if (zeroSaving) findings.push({ level: "INFO", title: `${zeroSaving} anggota aktif bersaldo simpanan Rp 0`, detail: "Saldo awal simpanan belum diimpor" });
   if (noNip) findings.push({ level: "INFO", title: `${noNip} anggota tanpa NIP`, detail: "Lengkapi melalui menu Anggota" });
   if (osNoContract) findings.push({ level: "INFO", title: `${osNoContract} pegawai outsourcing tanpa tanggal akhir kontrak`, detail: "Belum bisa mengajukan pinjaman" });
 
   return NextResponse.json({
     generatedAt: now.toISOString(),
-    members: { active: count("ACTIVE"), leave: count("LEAVE"), exited: count("INACTIVE") },
+    members: { active: count("ACTIVE"), leave: count("LEAVE"), exited: count("INACTIVE"), upcoming: memberSummary.groups.AKAN_KELUAR, text: memberSummary.text, exitBy: memberSummary.exitBy },
     savings: { pokok: saving("POKOK"), wajib: saving("WAJIB"), sukarela: saving("SUKARELA") },
     loans: {
       cashCount: loans.filter((l) => l.type === "CASH").length,

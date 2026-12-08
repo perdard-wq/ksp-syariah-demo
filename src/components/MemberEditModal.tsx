@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { EXIT_REASON_INFO, PLANNED_EXIT_REASONS } from "@/lib/memberStatus";
 import { formatRupiah } from "@/lib/format";
 
 export interface PositionOption {
@@ -22,6 +23,7 @@ export interface EditableMember {
   employmentType: string;
   positionCode: string | null;
   contractEndDate: string | null;
+  plannedExitReason?: string | null;
   monthlyVoluntarySaving: number;
 }
 
@@ -51,6 +53,7 @@ export default function MemberEditModal({
   const [positionCode, setPositionCode] = useState(member.positionCode ?? "");
   const [contractEndDate, setContractEndDate] = useState(member.contractEndDate ? member.contractEndDate.slice(0, 10) : "");
   const [voluntary, setVoluntary] = useState(member.monthlyVoluntarySaving);
+  const [plannedReason, setPlannedReason] = useState(member.plannedExitReason ?? "");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -72,6 +75,7 @@ export default function MemberEditModal({
             employmentType,
             positionCode: positionCode || null,
             contractEndDate: contractEndDate || null,
+            plannedExitReason: contractEndDate ? plannedReason || (employmentType === "ASN" ? "PENSIUN" : "KONTRAK_BERAKHIR") : null,
             monthlyVoluntarySaving: voluntary,
           }
         : { positionCode: positionCode || null, monthlyVoluntarySaving: voluntary };
@@ -138,11 +142,20 @@ export default function MemberEditModal({
             </select>
           </label>
           {(
-            <label className="block sm:col-span-2">
-              <span style={{ color: "var(--muted)" }}>Akhir masa kerja — kontrak/pensiun (cicilan tidak boleh melewati tanggal ini{employmentType === "OUTSOURCING" ? ", wajib" : ", opsional"})</span>
-              <input type="date" disabled={!fullAccess} value={contractEndDate} onChange={(e) => setContractEndDate(e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg" style={{ ...inputStyle, borderColor: contractMissing ? "var(--error)" : "var(--border)" }} />
-              {contractMissing && <span className="text-[11px]" style={{ color: "var(--error)" }}>Wajib diisi untuk pegawai outsourcing.</span>}
-            </label>
+            <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="block">
+                <span style={{ color: "var(--muted)" }}>Akhir masa kerja / rencana keluar ({employmentType === "OUTSOURCING" ? "wajib" : "opsional"}; cicilan tidak boleh melewati tanggal ini)</span>
+                <input type="date" disabled={!fullAccess} value={contractEndDate} onChange={(e) => setContractEndDate(e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg" style={{ ...inputStyle, borderColor: contractMissing ? "var(--error)" : "var(--border)" }} />
+                {contractMissing && <span className="text-[11px]" style={{ color: "var(--error)" }}>Wajib diisi untuk pegawai outsourcing.</span>}
+              </label>
+              <label className="block">
+                <span style={{ color: "var(--muted)" }}>Yang terjadi pada tanggal itu</span>
+                <select disabled={!fullAccess || !contractEndDate} value={plannedReason || (employmentType === "ASN" ? "PENSIUN" : "KONTRAK_BERAKHIR")} onChange={(e) => setPlannedReason(e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg" style={inputStyle}>
+                  {PLANNED_EXIT_REASONS.map((r) => <option key={r} value={r}>{EXIT_REASON_INFO[r].long}</option>)}
+                </select>
+                <span className="text-[11px]" style={{ color: "var(--muted)" }}>Ditampilkan sebagai &quot;Akan pensiun/mutasi&quot; 6 bulan sebelumnya dan diingatkan ke pengurus.</span>
+              </label>
+            </div>
           )}
           <label className="block">
             <span style={{ color: "var(--muted)" }}>Jabatan (menentukan simpanan wajib)</span>

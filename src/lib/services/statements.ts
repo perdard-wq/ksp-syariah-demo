@@ -1,5 +1,6 @@
 import { Prisma, PrismaClient } from "@prisma/client";
 import { isCashAccountCode } from "../accounting";
+import { summarizeMemberStatuses } from "../memberStatus";
 import { computeAllowance, listFixedAssets } from "./closing";
 
 type Db = Prisma.TransactionClient | PrismaClient;
@@ -239,13 +240,13 @@ export async function buildFinancialStatements(db: Db, p: { type: ReportType; ye
     db.loan.findMany({ where: { writtenOffAt: { gte: from, lte: to } }, select: { loanNumber: true, writtenOffAmount: true, writtenOffAt: true } }),
     db.shuDistribution.findMany({ where: { finalizedAt: { gte: from, lte: to } }, select: { year: true, netShu: true, ratDecisionNo: true, ratDecisionDate: true } }),
     db.bankReconciliation.findMany({ where: { period: `${to.getFullYear()}-${String(to.getMonth() + 1).padStart(2, "0")}` }, include: { cashAccount: true } }),
-    db.member.groupBy({ by: ["status"], _count: true }),
+    db.member.findMany({ select: { status: true, exitReason: true, exitDate: true, contractEndDate: true, plannedExitReason: true, employmentType: true } }),
     db.fixedAsset.findMany({ where: { disposedAt: { gte: from, lte: to } }, select: { name: true, cost: true, disposalPrice: true, disposedAt: true, disposalNote: true } }),
     db.journalEntry.findMany({ where: { referenceType: "WRITE_OFF_RECOVERY", date: { gte: from, lte: to } }, select: { description: true, lines: { select: { debit: true } } } }),
     db.shuArrearBatch.findMany({ where: { approvalStatus: "DISETUJUI", ratDecisionDate: { gte: from, lte: to } }, select: { year: true, total: true, basisType: true, ratDecisionNo: true, ratDecisionDate: true, _count: { select: { items: true } } } }),
   ]);
   const calk = {
-    general: { name: setting("coopName"), address: setting("coopAddress"), legal: setting("coopLegalNumber"), kuk: Number(setting("kategoriUsahaKoperasi") || 1), members: memberCount },
+    general: { name: setting("coopName"), address: setting("coopAddress"), legal: setting("coopLegalNumber"), kuk: Number(setting("kategoriUsahaKoperasi") || 1), membersText: summarizeMemberStatuses(memberCount, to).text },
     basis: [
       "Laporan keuangan disusun berdasarkan Standar Akuntansi Keuangan Entitas Privat (SAK EP) sesuai Peraturan Menteri Koperasi dan UKM Nomor 2 Tahun 2024 tentang Kebijakan Akuntansi Koperasi, dengan penyajian transaksi syariah mengacu pada PSAK Syariah yang relevan (PSAK 401 Penyajian Laporan Keuangan Syariah).",
       "Mata uang penyajian Rupiah. Tahun buku 1 Januari s.d. 31 Desember. Dasar pengukuran biaya historis dengan dasar akrual, kecuali laporan arus kas.",

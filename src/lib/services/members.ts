@@ -116,6 +116,7 @@ export async function updateMember(
     phone?: string;
     status?: "ACTIVE" | "LEAVE";
     roles?: string[];
+    plannedExitReason?: string | null;
   }
 ) {
   const current = await tx.member.findUnique({ where: { id: p.memberId }, include: { user: true } });
@@ -140,6 +141,8 @@ export async function updateMember(
       status: p.status,
       employmentType: emp.type,
       contractEndDate: emp.contract,
+      // rencana keluar hanya bermakna bila akhir masa kerja diisi
+      plannedExitReason: emp.contract ? (p.plannedExitReason === undefined ? undefined : p.plannedExitReason) : null,
       positionCode: p.positionCode === undefined ? undefined : p.positionCode || null,
       monthlyVoluntarySaving: p.monthlyVoluntarySaving,
     },

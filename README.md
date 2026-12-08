@@ -15,6 +15,7 @@ Aplikasi web untuk mengelola koperasi simpan pinjam syariah karyawan satu kantor
 | **Pelaporan** | Paket pelaporan **ODS Mandiri** (Permenkop UKM 2/2024 Ps 10): keputusan pelaporan, jadwal & status per KUK, paket Excel/JSON siap unggah, daftar kelengkapan, catatan tanda terima |
 | **Pengawas** | Ringkasan pengawasan dengan temuan otomatis (jurnal tidak seimbang, pemisahan tugas, tunggakan, rekonsiliasi, tenggat laporan) persetujuan berita acara SHU tertunda, dan audit trail |
 | **Kinerja** | 17 indikator per aspek (permodalan, kualitas pinjaman, efisiensi, likuiditas, rentabilitas & pertumbuhan, jatidiri, kepatuhan) dengan grafik zona baik/cukup/perhatian, donat status, skor per aspek, kolektibilitas, grafik bulanan; **ambang penilaian dapat diatur** (dengan rekomendasi & alasannya) dan **target tahunan** dengan progres terhadap laju bulan berjalan |
+| **Status anggota** | Aktif, cuti, **akan pensiun/mutasi/kontrak berakhir** (6 bulan sebelumnya, dengan hitung mundur), pensiun, mutasi, mengundurkan diri, meninggal (ahli waris), diberhentikan; saringan per status, rekap di CALK & kinerja, temuan pengawasan untuk pinjaman yang melewati akhir masa kerja |
 | **Kuasa persetujuan** | Pejabat yang berhalangan memberi kuasa (atau pengurus mengajukan kuasa) maks. 30 hari; persetujuan/pencairan oleh penerima kuasa tercatat **"a.n."** di audit trail & dokumen; Pengawas/Admin tidak dapat menerima kuasa; satu orang tetap hanya satu tahap per pinjaman |
 | **Dokumen** | Logo koperasi di kop dan stempel di tanda tangan pengurus (perjanjian, kuitansi, formulir sukarela, kartu pinjaman kantor, laporan), bisa ditampilkan/disembunyikan per dokumen |
 | **Keamanan** | Akun per anggota (username = NIP), password sementara wajib diganti, kunci akun setelah gagal login, sesi bertanda tangan HMAC, perlindungan CSRF, CSP, audit trail, pemberitahuan privasi (UU PDP), backup terenkripsi AES-256-GCM, Admin sistem sebagai peninjau hanya-baca (pemisahan tugas) |
@@ -28,6 +29,10 @@ Prinsip syariah yang diterapkan: dana sosial & bunga bank konvensional dicatat s
 | ![Kinerja](screenshots/kinerja-terang.png) | ![Kuasa](screenshots/kuasa-persetujuan.png) |
 | **Perjanjian dengan logo & stempel** | **Beranda (mode tinjau Admin)** |
 | ![Perjanjian](screenshots/perjanjian-logo-stempel.png) | ![Beranda](screenshots/beranda-admin-biru.png) |
+| **Status anggota (pensiun/mutasi/keluar)** | **Ringkasan Pengawasan** |
+| ![Status anggota](screenshots/anggota-status.png) | ![Pengawasan](screenshots/pengawasan-status-anggota.png) |
+
+Riwayat fitur dan perbaikan per versi: [CHANGELOG.md](CHANGELOG.md) (versi saat ini tampil di bawah menu samping aplikasi).
 
 ## Teknologi
 Next.js 15 (App Router) · React 19 · Tailwind CSS 4 · Prisma 6 · PostgreSQL · TypeScript.

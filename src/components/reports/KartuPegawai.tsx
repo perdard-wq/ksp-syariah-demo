@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { formatDateId, formatRupiah } from "@/lib/format";
+import { memberStatusInfo } from "@/lib/memberStatus";
 import KopSurat, { TandaTangan } from "../KopSurat";
 
 interface Tx {
@@ -93,7 +94,7 @@ export default function KartuPegawai({
           <select value={memberId} onChange={(e) => setMemberId(e.target.value)} className="px-3 py-1.5 rounded-lg text-xs" style={{ backgroundColor: "var(--bg)", border: "1px solid var(--border)" }}>
             {members.map((x) => (
               <option key={x.id} value={x.id}>
-                {x.memberNumber} — {x.fullName}{x.status === "INACTIVE" ? " (keluar)" : ""}
+                {x.memberNumber} — {x.fullName}{x.status === "INACTIVE" ? " (sudah keluar)" : ""}
               </option>
             ))}
           </select>
@@ -118,7 +119,7 @@ export default function KartuPegawai({
             <div><div style={{ color: "var(--muted)" }}>Nama</div><div className="font-semibold">{m.fullName}</div></div>
             <div><div style={{ color: "var(--muted)" }}>NIP</div><div className="font-semibold">{m.employeeId}</div></div>
             <div><div style={{ color: "var(--muted)" }}>Unit / Jabatan</div><div className="font-semibold">{m.department} • {m.position?.name ?? "-"}</div></div>
-            <div><div style={{ color: "var(--muted)" }}>Jenis / Status</div><div className="font-semibold">{m.employmentType} • {m.status === "INACTIVE" ? "KELUAR" : m.status}</div></div>
+            <div><div style={{ color: "var(--muted)" }}>Jenis / Status</div><div className="font-semibold">{m.employmentType} • {memberStatusInfo(m).label}</div>{memberStatusInfo(m).detail && <div className="text-[11px]" style={{ color: "var(--muted)" }}>{memberStatusInfo(m).detail}</div>}</div>
           </div>
 
           {kind === "simpanan" ? <SimpananBody m={m} /> : <UtangBody m={m} />}
