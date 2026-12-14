@@ -21,6 +21,31 @@ Cara mencatat perubahan berikutnya: tulis di bagian **Belum dirilis**, lalu jala
 
 ---
 
+## v1.20.0 — 15-12-2026 · Kartu Tanda Anggota + QR verifikasi
+### Fitur baru
+- **Kartu Tanda Anggota** ukuran KTP (85,6 × 54 mm), siap cetak bolak-balik: sisi depan berisi logo & nama koperasi, foto, NIP, nomor anggota, nama, status keanggotaan, kota & tanggal, serta QR tanda tangan elektronik Ketua Koperasi dengan latar pengaman bergaris seperti KTP/SIM; sisi belakang bergaya sci-fi berisi saldo simpanan, pinjaman berjalan, dan baris kode mesin.
+- Dibuka dari Portal Anggota (tombol **Kartu Anggota**) atau oleh pengurus dari daftar Anggota & Simpanan (tombol **Kartu**). Kartu anggota yang sudah keluar diberi cap "TIDAK BERLAKU".
+- **QR verifikasi**: dipindai dengan HP, membuka halaman yang menyatakan kartu sah/tidak dan status keanggotaan terkini; nama disamarkan dan tanpa NIP atau nominal. Kartu yang diubah atau dipalsukan terdeteksi.
+- Pengaturan baru **Kota Koperasi** (bawaan: Kota Contoh) untuk tempat penandatanganan.
+
+
+## v1.19.0 — 15-12-2026 · Foto koperasi & foto anggota
+### Fitur baru
+- **Foto koperasi** (Pengaturan → Logo, Stempel & Foto, oleh Ketua/Sekretaris): tampil sebagai banner di Beranda dan Portal Anggota.
+- **Foto anggota**: anggota bisa mengunggah fotonya sendiri dari Portal Anggota; Sekretaris bisa mengunggah/mengganti/menghapus lewat form Ubah. Foto tampil di daftar anggota, kartu pengguna di menu samping, dan pojok kanan atas.
+- Foto otomatis dipotong persegi, diperkecil, dan **lokasi/metadata (EXIF/GPS) dihapus** sebelum disimpan. Hanya JPG/PNG asli yang diterima (maks. 2 MB untuk anggota, 3 MB untuk koperasi).
+- Foto hanya bisa dilihat oleh pemiliknya dan pengurus/pengawas yang sudah login; tidak disimpan di folder publik. Setiap unggah/hapus tercatat di jejak audit.
+- Folder foto ikut dicadangkan (terenkripsi) oleh backup harian.
+### Perubahan aturan
+- Pemberitahuan privasi diperbarui (foto wajah bersifat opsional); semua pengguna diminta menyetujui ulang saat login berikutnya.
+
+
+
+## v1.18.0 — 15-12-2026 · Tema pilihan Vice City
+### Fitur baru
+- Tema warna pilihan **Vice City** (pink senja, teal laut, navy malam, hijau palem) di menu ⋮, untuk mode terang dan gelap; tema biru-putih tetap bawaan. Warna teks dan tombol dipilih agar tetap mudah dibaca (kontras minimal 4,5:1), dan cetakan/PDF tetap berwarna netral.
+
+
 ## v1.17.0 — 03-12-2026 · Status anggota pensiun/mutasi/keluar
 ### Fitur baru
 - Status anggota yang jelas: Aktif, Akan pensiun/mutasi/kontrak berakhir (6 bulan sebelumnya, dengan hitung mundur), Lewat akhir masa kerja, Cuti, Pensiun, Mutasi, Mengundurkan diri, Meninggal dunia, Diberhentikan.

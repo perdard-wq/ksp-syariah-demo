@@ -3,6 +3,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { ArrowRight, CalendarClock, Hourglass, Lock, type LucideIcon } from "lucide-react";
 import type { SessionUser } from "@/lib/auth";
+import { useDocBranding } from "./DocBranding";
 
 export type BerandaItem = { id: string; label: string; desc: string; icon: LucideIcon; section: string };
 type Task = { module: string; count: number; text: string };
@@ -44,6 +45,7 @@ export default function BerandaTab({
   onOpen: (id: string) => void;
 }) {
   const [data, setData] = useState<{ context: { year: number; lastLockedPeriod: string | null }; tasks: Task[] } | null>(null);
+  const { fotoUrl } = useDocBranding();
 
   useEffect(() => {
     fetch("/api/dashboard")
@@ -60,7 +62,14 @@ export default function BerandaTab({
   return (
     <div className="space-y-5">
       {/* Sambutan + konteks kerja */}
-      <section className="card-box rounded-2xl p-5 sm:p-6 beranda-hero">
+      <section className="card-box rounded-2xl p-5 sm:p-6 beranda-hero overflow-hidden">
+        {fotoUrl && (
+          <div className="relative -mx-5 -mt-5 sm:-mx-6 sm:-mt-6 mb-5 h-36 sm:h-48 overflow-hidden">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={fotoUrl} alt={`Foto ${coopName}`} className="w-full h-full object-cover" style={{ objectPosition: "center 30%" }} />
+            <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, transparent 45%, color-mix(in srgb, var(--card) 92%, transparent) 100%)" }} />
+          </div>
+        )}
         <div className="flex flex-col lg:flex-row lg:items-end gap-4 justify-between">
           <div className="space-y-1">
             <div className="text-xs font-medium" style={{ color: "var(--muted)" }}>Selamat datang, {user.fullName}</div>

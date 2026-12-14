@@ -17,6 +17,9 @@ Aplikasi web untuk mengelola koperasi simpan pinjam syariah karyawan satu kantor
 | **Kinerja** | 17 indikator per aspek (permodalan, kualitas pinjaman, efisiensi, likuiditas, rentabilitas & pertumbuhan, jatidiri, kepatuhan) dengan grafik zona baik/cukup/perhatian, donat status, skor per aspek, kolektibilitas, grafik bulanan; **ambang penilaian dapat diatur** (dengan rekomendasi & alasannya) dan **target tahunan** dengan progres terhadap laju bulan berjalan |
 | **Status anggota** | Aktif, cuti, **akan pensiun/mutasi/kontrak berakhir** (6 bulan sebelumnya, dengan hitung mundur), pensiun, mutasi, mengundurkan diri, meninggal (ahli waris), diberhentikan; saringan per status, rekap di CALK & kinerja, temuan pengawasan untuk pinjaman yang melewati akhir masa kerja |
 | **Kuasa persetujuan** | Pejabat yang berhalangan memberi kuasa (atau pengurus mengajukan kuasa) maks. 30 hari; persetujuan/pencairan oleh penerima kuasa tercatat **"a.n."** di audit trail & dokumen; Pengawas/Admin tidak dapat menerima kuasa; satu orang tetap hanya satu tahap per pinjaman |
+| **Kartu Tanda Anggota** | Kartu ukuran KTP siap cetak bolak-balik: depan bergaya KTP/SIM (logo, foto, NIP, nomor, status, latar pengaman guilloche) dengan **QR tanda tangan elektronik** Ketua; belakang bergaya sci-fi berisi saldo simpanan & pinjaman berjalan. QR membuka halaman verifikasi publik (sah/tidak berlaku/palsu, nama disamarkan) |
+| **Foto** | Foto koperasi sebagai banner Beranda & Portal; foto anggota diunggah sendiri atau oleh Sekretaris, dipotong otomatis, **metadata lokasi (EXIF/GPS) dihapus**, tidak disimpan di folder publik (unggah dinonaktifkan di demo) |
+| **Tema** | Mode terang/gelap dan tema pilihan **Vice City** (pink senja, teal, navy) dengan kontras teks ≥ 4,5:1 |
 | **Dokumen** | Logo koperasi di kop dan stempel di tanda tangan pengurus (perjanjian, kuitansi, formulir sukarela, kartu pinjaman kantor, laporan), bisa ditampilkan/disembunyikan per dokumen |
 | **Keamanan** | Akun per anggota (username = NIP), password sementara wajib diganti, kunci akun setelah gagal login, sesi bertanda tangan HMAC, perlindungan CSRF, CSP, audit trail, pemberitahuan privasi (UU PDP), backup terenkripsi AES-256-GCM, Admin sistem sebagai peninjau hanya-baca (pemisahan tugas) |
 
@@ -31,6 +34,10 @@ Prinsip syariah yang diterapkan: dana sosial & bunga bank konvensional dicatat s
 | ![Perjanjian](screenshots/perjanjian-logo-stempel.png) | ![Beranda](screenshots/beranda-admin-biru.png) |
 | **Status anggota (pensiun/mutasi/keluar)** | **Ringkasan Pengawasan** |
 | ![Status anggota](screenshots/anggota-status.png) | ![Pengawasan](screenshots/pengawasan-status-anggota.png) |
+| **Kartu Tanda Anggota (depan & belakang)** | **Verifikasi QR di HP** |
+| ![Kartu anggota](screenshots/kartu-anggota.png) | ![Verifikasi kartu](screenshots/kartu-verifikasi.png) |
+| **Portal Anggota dengan foto koperasi** | **Tema Vice City** |
+| ![Foto koperasi di Portal](screenshots/foto-portal.png) | ![Tema Vice City](screenshots/tema-vice-beranda.png) |
 
 Riwayat fitur dan perbaikan per versi: [CHANGELOG.md](CHANGELOG.md) (versi saat ini tampil di bawah menu samping aplikasi).
 

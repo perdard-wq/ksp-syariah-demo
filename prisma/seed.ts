@@ -14,6 +14,7 @@ const SETTINGS = [
   // UMUM
   { key: "coopName", value: "KSP Syariah Unit Kerja", label: "Nama Koperasi", description: "Nama resmi koperasi yang tampil di header dan kop surat cetakan", category: "UMUM", valueType: "TEXT" },
   { key: "coopAddress", value: "Jl. Contoh No. 1, Kota", label: "Alamat Koperasi", description: "Alamat yang tampil pada kop surat cetakan laporan & e-Statement", category: "UMUM", valueType: "TEXT" },
+  { key: "coopCity", value: "Kota Contoh", label: "Kota Koperasi", description: "Kota tempat penandatanganan yang tampil di Kartu Tanda Anggota (mis. \"Kota Contoh, 15 Desember 2026\")", category: "UMUM", valueType: "TEXT" },
   { key: "coopLegalNumber", value: "Badan Hukum No. -", label: "Nomor Badan Hukum", description: "Nomor badan hukum / NIK koperasi untuk kop surat", category: "UMUM", valueType: "TEXT" },
   { key: "nomorIndukKoperasi", value: "", label: "Nomor Induk Koperasi (NIK)", description: "Nomor Induk Koperasi dari Kemenkop, kunci akun ODS Mandiri", category: "UMUM", valueType: "TEXT" },
   { key: "adArtReference", value: "AD/ART Koperasi (Disesuaikan Pengurus)", label: "Referensi AD/ART", description: "Nomor/tahun AD/ART atau SK Pengurus yang sedang berlaku", category: "UMUM", valueType: "TEXT" },

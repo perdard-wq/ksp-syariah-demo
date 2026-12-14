@@ -1,6 +1,6 @@
 // Pemberitahuan privasi (UU 27/2022 tentang Pelindungan Data Pribadi). Dipakai halaman /privasi dan layar persetujuan.
 // Naikkan PRIVACY_NOTICE_VERSION bila isi berubah: semua pengguna akan diminta membaca ulang saat login berikutnya.
-export const PRIVACY_NOTICE_VERSION = "2026-12";
+export const PRIVACY_NOTICE_VERSION = "2026-12-15"; // + foto anggota
 
 export type PrivacySection = { title: string; items: string[] };
 
@@ -20,6 +20,7 @@ export function privacySections(coop: string): PrivacySection[] {
         "Data keuangan pribadi: saldo dan mutasi simpanan, pinjaman/pembiayaan, angsuran, potongan gaji, dan SHU. Data ini termasuk data pribadi yang bersifat spesifik (UU 27/2022 Pasal 4 ayat (2)) sehingga dijaga lebih ketat.",
         "Data akun & jejak penggunaan: username, waktu login, dan aksi yang dilakukan di aplikasi (audit trail).",
         "Dokumen pendukung yang diunggah pengurus (mis. formulir, bukti pencairan).",
+        "Foto wajah anggota (opsional), diunggah sendiri oleh anggota atau oleh Sekretaris, untuk mengenali anggota saat verifikasi dan pelayanan. Lokasi dan metadata kamera dihapus otomatis. Foto hanya dapat dilihat anggota yang bersangkutan, pengurus, dan Pengawas; anggota dapat mengganti atau menghapusnya kapan saja di Portal Anggota.",
       ],
     },
     {

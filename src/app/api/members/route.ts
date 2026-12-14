@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUser, hasAnyRole, canView } from "@/lib/auth";
 import { errorResponse } from "@/lib/api";
 import { createMember } from "@/lib/services/members";
+import { memberPhotoVersion, memberPhotoVersions } from "@/lib/photos";
 
 export async function GET() {
   const user = await getSessionUser();
@@ -17,7 +18,7 @@ export async function GET() {
       where: { id: user.memberId },
       include: { savingAccounts: true, position: true },
     });
-    return NextResponse.json({ members: self ? [self] : [] });
+    return NextResponse.json({ members: self ? [{ ...self, photoV: await memberPhotoVersion(self.id) }] : [] });
   }
 
   const members = await prisma.member.findMany({
@@ -39,8 +40,9 @@ export async function GET() {
     },
     orderBy: { memberNumber: "asc" },
   });
-
-  return NextResponse.json({ members });
+  // photoV = versi foto (null bila belum ada) → URL /api/members/:id/photo?v=…
+  const photos = await memberPhotoVersions();
+  return NextResponse.json({ members: members.map((m) => ({ ...m, photoV: photos.get(m.id) ?? null })) });
 }
 
 const createMemberSchema = z.object({

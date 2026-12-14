@@ -1,7 +1,7 @@
 {
   "name": "proyek-ai-pertama",
-  "version": "1.17.0",
-  "releaseDate": "03-12-2026",
+  "version": "1.20.0",
+  "releaseDate": "15-12-2026",
   "description": "",
   "main": "index.js",
   "directories": {
@@ -18,7 +18,9 @@
     "db:demo": "tsx prisma/seed-demo-sep-nov.ts",
     "report:demo": "tsx scripts/demo-report.ts",
     "backup": "bash scripts/backup-db.sh",
-    "rilis": "node scripts/rilis.mjs"
+    "rilis": "node scripts/rilis.mjs",
+    "test": "node tests/run-all.mjs",
+    "test:security": "node scripts/security-selftest.mjs"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
@@ -33,6 +35,7 @@
     "lucide-react": "^1.79.0",
     "next": "^15.5.29",
     "prisma": "^6.19.3",
+    "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
@@ -42,6 +45,7 @@
     "@tailwindcss/postcss": "^4.3.5",
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^26.6.7",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.1",
     "@types/react-dom": "^19.3.0",
     "embedded-postgres": "^19.0.0-beta.20",

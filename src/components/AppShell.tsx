@@ -24,6 +24,7 @@ import {
   Settings,
   ShieldCheck,
   Sun,
+  Palette,
   UserRound,
   Users,
   Wallet,
@@ -48,6 +49,7 @@ import AkunPenggunaTab from "./AkunPenggunaTab";
 import BerandaTab from "./BerandaTab";
 import KinerjaTab from "./KinerjaTab";
 import KuasaTab from "./KuasaTab";
+import { MemberAvatar } from "./MemberPhoto";
 
 interface Notif {
   id: string;
@@ -89,6 +91,8 @@ export default function AppShell({ user, initialSettings, needsPrivacyAck = fals
   const router = useRouter();
   const [settings, setSettings] = useState(initialSettings);
   const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [palette, setPalette] = useState<"biru" | "vice">("biru");
+  const [myPhotoV, setMyPhotoV] = useState<string | null>(null);
   const [notifs, setNotifs] = useState<Notif[]>([]);
   const [openPanel, setOpenPanel] = useState<"notif" | "user" | null>(null);
   const [showChangePw, setShowChangePw] = useState(false);
@@ -145,9 +149,16 @@ export default function AppShell({ user, initialSettings, needsPrivacyAck = fals
   useEffect(() => {
     const current = document.documentElement.getAttribute("data-theme");
     if (current === "dark" || current === "light") setTheme(current);
+    if (document.documentElement.getAttribute("data-palette") === "vice") setPalette("vice");
     try {
       setCollapsed(localStorage.getItem("ksp-sidebar") === "collapsed");
     } catch {}
+    if (user.memberId) {
+      fetch(`/api/members/${user.memberId}/photo?check=1`, { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => d?.v && setMyPhotoV(d.v))
+        .catch(() => {});
+    }
     fetch("/api/notifications")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => d?.notifications && setNotifs(d.notifications));
@@ -191,6 +202,17 @@ export default function AppShell({ user, initialSettings, needsPrivacyAck = fals
     document.documentElement.setAttribute("data-theme", next);
     try {
       localStorage.setItem("ksp-theme", next);
+    } catch {}
+  }
+
+  /** Tema warna pilihan per pengguna (tersimpan di browser): biru-putih (bawaan) atau Vice City. */
+  function togglePalette() {
+    const next = palette === "biru" ? "vice" : "biru";
+    setPalette(next);
+    if (next === "vice") document.documentElement.setAttribute("data-palette", "vice");
+    else document.documentElement.removeAttribute("data-palette");
+    try {
+      localStorage.setItem("ksp-palette", next);
     } catch {}
   }
 
@@ -327,7 +349,11 @@ export default function AppShell({ user, initialSettings, needsPrivacyAck = fals
         className={`flex items-center gap-2.5 rounded-xl ${compact ? "justify-center p-1.5" : "p-2.5"}`}
         style={{ backgroundColor: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.10)" }}
       >
-        <div className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold shrink-0" style={{ backgroundColor: "#fff", color: "var(--sidebar)" }}>{initial}</div>
+        {user.memberId && myPhotoV ? (
+          <MemberAvatar memberId={user.memberId} photoV={myPhotoV} name={user.fullName} size={32} />
+        ) : (
+          <div className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold shrink-0" style={{ backgroundColor: "#fff", color: "var(--sidebar)" }}>{initial}</div>
+        )}
         {!compact && (
           <div className="min-w-0 leading-tight">
             <div className="text-xs font-bold truncate">{user.fullName}</div>
@@ -404,7 +430,11 @@ export default function AppShell({ user, initialSettings, needsPrivacyAck = fals
                 )}
               </button>
               <div className="hidden sm:flex items-center gap-2 pl-1">
-                <div className="w-8 h-8 rounded-lg flex items-center justify-center text-sm font-bold" style={{ backgroundColor: "var(--primary)", color: "var(--primary-fg)" }}>{initial}</div>
+                {user.memberId && myPhotoV ? (
+                  <MemberAvatar memberId={user.memberId} photoV={myPhotoV} name={user.fullName} size={32} />
+                ) : (
+                  <div className="w-8 h-8 rounded-lg flex items-center justify-center text-sm font-bold" style={{ backgroundColor: "var(--primary)", color: "var(--primary-fg)" }}>{initial}</div>
+                )}
                 <div className="leading-tight max-w-44">
                   <div className="text-xs font-bold truncate">{user.fullName}</div>
                   <div className="text-[10px] truncate" style={{ color: "var(--muted)" }}>{roleText}</div>
@@ -439,6 +469,9 @@ export default function AppShell({ user, initialSettings, needsPrivacyAck = fals
                 <div className="absolute right-0 top-11 w-60 card-box rounded-xl p-2 shadow-lg z-40 text-sm" role="menu">
                   <button role="menuitem" onClick={toggleTheme} className="w-full flex items-center gap-2 px-2 py-2 rounded-lg cursor-pointer hover:opacity-80">
                     {theme === "light" ? <Moon size={16} /> : <Sun size={16} />} {theme === "light" ? "Mode gelap" : "Mode terang"}
+                  </button>
+                  <button role="menuitem" onClick={togglePalette} className="w-full flex items-center gap-2 px-2 py-2 rounded-lg cursor-pointer hover:opacity-80">
+                    <Palette size={16} /> {palette === "biru" ? "Tema Vice City" : "Tema biru-putih"}
                   </button>
                   <button role="menuitem" onClick={() => { setShowChangePw(true); setOpenPanel(null); }} className="w-full flex items-center gap-2 px-2 py-2 rounded-lg cursor-pointer hover:opacity-80">
                     <KeyRound size={16} /> Ganti password

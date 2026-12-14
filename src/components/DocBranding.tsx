@@ -7,7 +7,7 @@ import { useEffect, useSyncExternalStore } from "react";
  * Info ketersediaan diambil sekali dari /api/branding; preferensi tampil/sembunyi disimpan di browser
  * dan bisa diubah dari toolbar setiap dokumen (BrandingToggles).
  */
-type Info = { logo: { exists: boolean; v: string }; stempel: { exists: boolean; v: string } };
+type Info = { logo: { exists: boolean; v: string }; stempel: { exists: boolean; v: string }; foto?: { exists: boolean; v: string } };
 type Prefs = { logo: boolean; stamp: boolean };
 type Snap = { info: Info | null; prefs: Prefs };
 
@@ -68,10 +68,16 @@ export function useDocBranding() {
   }, []);
   const hasLogo = !!s.info?.logo.exists;
   const hasStamp = !!s.info?.stempel.exists;
+  const hasFoto = !!s.info?.foto?.exists;
   return {
     hasLogo,
     hasStamp,
+    hasFoto,
+    /** Foto koperasi (kantor/kegiatan) untuk Beranda & Portal — tidak dipengaruhi pilihan cetak. */
+    fotoUrl: hasFoto ? `${BASE}/api/branding/foto?v=${s.info!.foto!.v}` : null,
     prefs: s.prefs,
+    /** Logo apa adanya (tanpa pilihan per dokumen) — untuk Kartu Tanda Anggota. */
+    anyLogoUrl: hasLogo ? `${BASE}/api/branding/logo?v=${s.info!.logo.v}` : null,
     logoUrl: hasLogo && s.prefs.logo ? `${BASE}/api/branding/logo?v=${s.info!.logo.v}` : null,
     stampUrl: hasStamp && s.prefs.stamp ? `${BASE}/api/branding/stempel?v=${s.info!.stempel.v}` : null,
   };

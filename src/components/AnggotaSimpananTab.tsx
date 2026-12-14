@@ -8,6 +8,8 @@ import MemberExitModal from "./MemberExitModal";
 import CashAccountSelect from "./CashAccountSelect";
 import type { AppRole } from "@/lib/auth";
 import MemberStatusBadge from "./MemberStatusBadge";
+import { MemberAvatar } from "./MemberPhoto";
+import KartuAnggota, { type CardMember } from "./KartuAnggota";
 import { STATUS_GROUPS, memberStatusInfo, type StatusGroup } from "@/lib/memberStatus";
 
 interface SavTx {
@@ -24,6 +26,7 @@ interface SavTx {
 
 interface MemberRow {
   id: string;
+  photoV?: string | null;
   memberNumber: string;
   employeeId: string;
   fullName: string;
@@ -60,6 +63,7 @@ export default function AnggotaSimpananTab({ userRoles }: { userRoles: AppRole[]
   const [newVoluntary, setNewVoluntary] = useState(0);
   const [positions, setPositions] = useState<PositionOption[]>([]);
   const [editing, setEditing] = useState<MemberRow | null>(null);
+  const [card, setCard] = useState<{ member: CardMember; photoV: string | null } | null>(null);
   const [exiting, setExiting] = useState<MemberRow | null>(null);
   const [statusFilter, setStatusFilter] = useState<"ANGGOTA" | "SEMUA" | StatusGroup>("ANGGOTA");
   const groupCount = useMemo(() => {
@@ -247,6 +251,16 @@ export default function AnggotaSimpananTab({ userRoles }: { userRoles: AppRole[]
     }
   }
 
+  async function openCard(m: MemberRow) {
+    const res = await fetch(`/api/reports/member/${m.id}`);
+    if (res.ok) setCard({ member: (await res.json()).member, photoV: m.photoV ?? null });
+    else alert("Kartu tidak dapat dibuka.");
+  }
+
+  if (card) {
+    return <KartuAnggota member={card.member} photoV={card.photoV} onClose={() => setCard(null)} />;
+  }
+
   return (
     <div className="space-y-4">
       <div className="tab-pills">
@@ -339,8 +353,13 @@ export default function AnggotaSimpananTab({ userRoles }: { userRoles: AppRole[]
                           <div style={{ color: "var(--muted)" }}>{m.employeeId}</div>
                         </td>
                         <td className="py-2.5 px-2.5">
-                          <div className="font-medium">{m.fullName}</div>
-                          <div style={{ color: "var(--muted)" }}>{m.department}</div>
+                          <div className="flex items-center gap-2.5">
+                            <MemberAvatar memberId={m.id} photoV={m.photoV} name={m.fullName} size={34} />
+                            <div className="min-w-0">
+                              <div className="font-medium">{m.fullName}</div>
+                              <div style={{ color: "var(--muted)" }}>{m.department}</div>
+                            </div>
+                          </div>
                         </td>
                         <td className="py-2.5 px-2.5">
                           <div>{m.employmentType === "OUTSOURCING" ? "Outsourcing" : m.employmentType === "PPNPN" ? "PPNPN" : "ASN"}</div>
@@ -377,6 +396,11 @@ export default function AnggotaSimpananTab({ userRoles }: { userRoles: AppRole[]
                               )}
                             </div>
                           )}
+                          <div className="flex justify-end">
+                            <button onClick={() => openCard(m)} className="px-1.5 py-0.5 rounded text-[11px] surface-box cursor-pointer" title="Kartu Tanda Anggota (cetak)">
+                              Kartu
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -595,6 +619,7 @@ export default function AnggotaSimpananTab({ userRoles }: { userRoles: AppRole[]
           member={editing}
           positions={positions}
           fullAccess={canManageMembers}
+          onPhotoChange={(v) => setMembers((list) => list.map((x) => (x.id === editing.id ? { ...x, photoV: v } : x)))}
           onClose={() => setEditing(null)}
           onSaved={async (text) => {
             setEditing(null);

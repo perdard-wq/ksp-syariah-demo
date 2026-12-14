@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { EXIT_REASON_INFO, PLANNED_EXIT_REASONS } from "@/lib/memberStatus";
 import { formatRupiah } from "@/lib/format";
+import { MemberPhotoEditor } from "./MemberPhoto";
 
 export interface PositionOption {
   code: string;
@@ -13,6 +14,7 @@ export interface PositionOption {
 
 export interface EditableMember {
   id: string;
+  photoV?: string | null;
   memberNumber: string;
   employeeId: string;
   payrollGroup: string | null;
@@ -36,12 +38,14 @@ export default function MemberEditModal({
   fullAccess,
   onClose,
   onSaved,
+  onPhotoChange,
 }: {
   member: EditableMember;
   positions: PositionOption[];
   fullAccess: boolean;
   onClose: () => void;
   onSaved: (msg: string) => void;
+  onPhotoChange?: (v: string | null) => void;
 }) {
   const [fullName, setFullName] = useState(member.fullName);
   const [employeeId, setEmployeeId] = useState(member.employeeId.startsWith("BELUM-NIP") ? "" : member.employeeId);
@@ -99,6 +103,7 @@ export default function MemberEditModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 no-print" style={{ backgroundColor: "rgba(0,0,0,0.45)" }} onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="edit-member-title">
       <form onSubmit={save} onClick={(e) => e.stopPropagation()} className="card-box rounded-xl p-5 w-full max-w-lg space-y-3 shadow-lg max-h-[90vh] overflow-y-auto">
         <h2 id="edit-member-title" className="font-semibold text-sm">Ubah Data Pegawai — {member.memberNumber}</h2>
+        <MemberPhotoEditor memberId={member.id} name={member.fullName} photoV={member.photoV ?? null} canEdit={fullAccess} size={72} onChange={onPhotoChange} />
         {!fullAccess && (
           <p className="text-xs" style={{ color: "var(--muted)" }}>Bendahara dapat mengubah jabatan (simpanan wajib) dan simpanan sukarela bulanan. Data lain diubah oleh Sekretaris.</p>
         )}

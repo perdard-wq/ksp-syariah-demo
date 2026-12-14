@@ -10,7 +10,7 @@ export { canView, hasAnyRole, hasOwnRole, isReviewer, onBehalfNote } from "./rol
 export const SESSION_COOKIE_NAME = "ksp_session";
 export const SESSION_HOURS = 12;
 
-function getSecret(): string {
+export function getSecret(): string {
   const secret = process.env.SESSION_SECRET;
   if (!secret || secret.length < 32) {
     if (process.env.NODE_ENV === "production") {

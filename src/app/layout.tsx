@@ -7,7 +7,7 @@ export const metadata: Metadata = {
 };
 
 // Dijalankan sebelum React hydrate agar tema tersimpan langsung dipakai (tanpa kedip).
-const themeInitScript = `(function(){try{var t=localStorage.getItem('ksp-theme');if(t!=='light'&&t!=='dark'){t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.setAttribute('data-theme',t);}catch(e){}})();`;
+const themeInitScript = `(function(){try{var t=localStorage.getItem('ksp-theme');if(t!=='light'&&t!=='dark'){t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.setAttribute('data-theme',t);if(localStorage.getItem('ksp-palette')==='vice')document.documentElement.setAttribute('data-palette','vice');}catch(e){}})();`;
 
 // Bila aplikasi dipasang di sub-path (NEXT_PUBLIC_BASE_PATH), tambahkan awalan itu ke fetch("/api/...") dan tautan "/..."
 // sebelum kode aplikasi berjalan. Router & aset Next sudah otomatis memakai basePath.

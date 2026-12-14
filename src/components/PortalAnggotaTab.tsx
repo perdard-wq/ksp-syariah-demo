@@ -2,7 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { formatRupiah, formatDateId } from "@/lib/format";
+import KartuAnggota from "./KartuAnggota";
 import EStatement from "./EStatement";
+import { MemberPhotoEditor } from "./MemberPhoto";
+import { useDocBranding } from "./DocBranding";
 import StatCard from "./ui/StatCard";
 import { CalendarClock, Gauge, HandCoins, PiggyBank } from "lucide-react";
 import { normalizeProductUrl, productUrlHost } from "@/lib/url";
@@ -77,6 +80,13 @@ interface Eligibility {
 }
 
 interface StatementMember {
+  id: string;
+  status: string;
+  exitReason?: string | null;
+  exitDate?: string | null;
+  contractEndDate?: string | null;
+  plannedExitReason?: string | null;
+  employmentType?: string | null;
   memberNumber: string;
   employeeId: string;
   fullName: string;
@@ -98,10 +108,12 @@ export default function PortalAnggotaTab({
   settings: Record<string, string>;
   memberName?: string;
 }) {
+  const { fotoUrl } = useDocBranding();
   const [elig, setElig] = useState<Eligibility | null>(null);
   const [plafonLoading, setPlafonLoading] = useState(false);
   const [statement, setStatement] = useState<StatementMember | null>(null);
   const [showStatement, setShowStatement] = useState(false);
+  const [showCard, setShowCard] = useState(false);
   const [savings, setSavings] = useState<SavingAccount[]>([]);
   const [loans, setLoans] = useState<Loan[]>([]);
   const [loanType, setLoanType] = useState<"CASH" | "GOODS">("CASH");
@@ -178,12 +190,13 @@ export default function PortalAnggotaTab({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [memberId]);
 
-  async function openStatement() {
+  async function openStatement(asCard = false) {
     if (!memberId) return;
     const res = await fetch(`/api/reports/member/${memberId}`);
     if (res.ok) {
       setStatement((await res.json()).member);
-      setShowStatement(true);
+      if (asCard) setShowCard(true);
+      else setShowStatement(true);
     }
   }
 
@@ -276,6 +289,10 @@ export default function PortalAnggotaTab({
     }
   }
 
+  if (showCard && statement) {
+    return <KartuAnggota member={statement} onClose={() => setShowCard(false)} />;
+  }
+
   if (showStatement && statement) {
     return (
       <EStatement
@@ -289,12 +306,25 @@ export default function PortalAnggotaTab({
 
   return (
     <div className="space-y-5">
+      {fotoUrl && (
+        <div className="no-print h-28 sm:h-36 rounded-2xl overflow-hidden card-box">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={fotoUrl} alt="Foto koperasi" className="w-full h-full object-cover" style={{ objectPosition: "center 30%" }} />
+        </div>
+      )}
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 no-print">
-        <div className="text-sm font-semibold">Assalamu&apos;alaikum{memberName ? `, ${memberName}` : ""}</div>
+      <div className="flex flex-wrap items-center justify-between gap-3 no-print">
+        <MemberPhotoEditor memberId={memberId} name={memberName ?? ""} canEdit size={60}
+          title={<div className="text-sm font-semibold">Assalamu&apos;alaikum{memberName ? `, ${memberName}` : ""}</div>} />
         <div className="flex flex-wrap gap-2">
           <button
-            onClick={openStatement}
+            onClick={() => openStatement(true)}
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer surface-box"
+          >
+            Kartu Anggota
+          </button>
+          <button
+            onClick={() => openStatement()}
             className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
             style={{ backgroundColor: "var(--primary)", color: "var(--primary-fg)" }}
           >
