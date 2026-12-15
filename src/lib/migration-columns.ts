@@ -35,7 +35,7 @@ export const MIGRATION_TEMPLATE_COLUMNS: Array<{
   { header: "Nama Lengkap", field: "fullName", kind: "text", example: "Contoh Anggota Migrasi", note: "Wajib" },
   { header: "Unit Kerja", field: "department", kind: "text", example: "Keuangan", note: "Wajib" },
   { header: "No HP", field: "phone", kind: "text", example: "081200000000", note: "Opsional" },
-  { header: "Username", field: "username", kind: "text", example: "", note: "Opsional (default = NIP), password awal ksp12345" },
+  { header: "Username", field: "username", kind: "text", example: "", note: "Tidak dipakai saat impor. Akun login (username = NIP, password sementara acak) dibuat di menu Akun Pengguna" },
   { header: "Tanggal Masuk", field: "joinDate", kind: "date", example: "2024-01-15", note: "Opsional, format YYYY-MM-DD" },
   { header: "Jenis Pegawai", field: "employmentType", kind: "text", example: "ASN", note: "ASN (PNS/CPNS/PPPK) / PPNPN / OUTSOURCING" },
   { header: "Kode Jabatan", field: "positionCode", kind: "text", example: "PELAKSANA", note: "Sesuai tabel Jabatan di menu Pengaturan (menentukan simpanan wajib)" },

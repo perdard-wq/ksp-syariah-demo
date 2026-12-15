@@ -51,7 +51,7 @@ export default function BerandaTab({
     fetch("/api/dashboard")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => d && setData(d))
-      .catch(() => {});
+      .catch(() => {}); // hanya angka "pekerjaan menunggu"; kartu menu tetap bisa dipakai tanpa data ini
   }, []);
 
   const tasksOf = (id: string) => data?.tasks.filter((t) => t.module === id) ?? [];

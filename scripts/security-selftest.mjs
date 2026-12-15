@@ -17,7 +17,7 @@ const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BASE = (process.argv[2] || "http://localhost:3000").replace(/\/$/, "");
 if (BASE.startsWith("https:")) process.env.NODE_TLS_REJECT_UNAUTHORIZED ??= "0"; // CA kantor belum tentu terpasang di mesin uji
 let pass = 0, fail = 0;
-const check = (name, ok, info = "") => { console.log(`${ok ? "LULUS" : "GAGAL"}  ${name}${info ? " - " + info : ""}`); ok ? pass++ : fail++; };
+const check = (name, ok, info = "") => { console.log(`${ok ? "LULUS" : "GAGAL"}  ${name}${info ? " - " + info : ""}`); if (ok) pass++; else fail++; };
 const req = (p, init = {}) => fetch(BASE + p, { redirect: "manual", ...init });
 
 // Endpoint yang memang boleh diakses tanpa login

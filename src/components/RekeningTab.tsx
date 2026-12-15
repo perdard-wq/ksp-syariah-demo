@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { formatRupiah, formatDateId } from "@/lib/format";
 import { invalidateCashAccounts } from "./CashAccountSelect";
+import { BANK_GROUP_LABEL, BANK_OPTIONS, findBank, type BankOption } from "@/lib/banks";
 
 interface Rec {
   period: string;
@@ -26,6 +27,41 @@ interface Account {
 }
 
 const inputStyle = { backgroundColor: "var(--bg)", border: "1px solid var(--border)", color: "var(--text)" };
+const OTHER = "__LAIN__";
+
+/** Pilihan nama bank: bank BUMN didahulukan; "Lainnya" untuk mengetik sendiri. */
+function BankNameField({ value, onChange }: { value: string; onChange: (name: string, bank?: BankOption) => void }) {
+  const known = findBank(value);
+  const [custom, setCustom] = useState(!!value && !known);
+  const groups = (["BUMN", "SYARIAH", "LAIN"] as const).map((g) => ({ g, items: BANK_OPTIONS.filter((b) => b.group === g) }));
+  return (
+    <div className="space-y-2">
+      <select
+        required
+        aria-label="Nama bank"
+        value={custom ? OTHER : value}
+        onChange={(e) => {
+          if (e.target.value === OTHER) { setCustom(true); onChange(""); return; }
+          setCustom(false);
+          onChange(e.target.value, findBank(e.target.value));
+        }}
+        className="w-full px-3 py-2 rounded-lg"
+        style={inputStyle}
+      >
+        <option value="" disabled>— pilih bank —</option>
+        {groups.map(({ g, items }) => (
+          <optgroup key={g} label={BANK_GROUP_LABEL[g]}>
+            {items.map((b) => <option key={b.name} value={b.name}>{b.name}</option>)}
+          </optgroup>
+        ))}
+        <option value={OTHER}>Lainnya (ketik sendiri)…</option>
+      </select>
+      {custom && (
+        <input required placeholder="Nama bank" value={value} onChange={(e) => onChange(e.target.value)} className="w-full px-3 py-2 rounded-lg" style={inputStyle} />
+      )}
+    </div>
+  );
+}
 const prevPeriod = () => {
   const d = new Date();
   d.setDate(1);
@@ -39,6 +75,7 @@ export default function RekeningTab({ canManage }: { canManage: boolean }) {
   const [showAll, setShowAll] = useState(false);
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [form, setForm] = useState({ label: "", kind: "BANK", bankName: "", accountNumber: "", isSyariah: true });
+  const [editing, setEditing] = useState<{ code: string; kind: string; label: string; bankName: string; accountNumber: string; isSyariah: boolean } | null>(null);
   const [recPeriod, setRecPeriod] = useState(prevPeriod());
   const [recInput, setRecInput] = useState<Record<string, { balance: string; note: string }>>({});
 
@@ -137,15 +174,7 @@ export default function RekeningTab({ canManage }: { canManage: boolean }) {
                   {canManage && (
                     <td className="py-2.5 px-2.5 text-right space-x-1 whitespace-nowrap">
                       <button
-                        onClick={() => {
-                          const label = prompt("Nama rekening:", a.label);
-                          if (label === null) return;
-                          const bankName = a.kind === "BANK" ? prompt("Nama bank (mis. BSI):", a.bankName ?? "") : null;
-                          if (a.kind === "BANK" && bankName === null) return;
-                          const accountNumber = a.kind === "BANK" ? prompt("Nomor rekening (boleh kosong):", a.accountNumber ?? "") : null;
-                          if (a.kind === "BANK" && accountNumber === null) return;
-                          call(`/api/cash-accounts/${a.code}`, { action: "update", label, bankName: bankName || null, accountNumber: accountNumber || null }, `Data ${label} diperbarui.`);
-                        }}
+                        onClick={() => setEditing({ code: a.code, kind: a.kind, label: a.label, bankName: a.bankName ?? "", accountNumber: a.accountNumber ?? "", isSyariah: a.isSyariah })}
                         className="px-2 py-0.5 rounded text-[11px] surface-box cursor-pointer"
                       >
                         Ubah data
@@ -190,7 +219,40 @@ export default function RekeningTab({ canManage }: { canManage: boolean }) {
           </p>
         </div>
 
-        {canManage && (
+        {canManage && editing && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const ok = await call(`/api/cash-accounts/${editing.code}`, {
+                action: "update",
+                label: editing.label,
+                bankName: editing.kind === "BANK" ? editing.bankName || null : null,
+                accountNumber: editing.kind === "BANK" ? editing.accountNumber || null : null,
+                ...(editing.kind === "BANK" ? { isSyariah: editing.isSyariah } : {}),
+              }, `Data ${editing.label} diperbarui.`);
+              if (ok) setEditing(null);
+            }}
+            className="card-box rounded-xl p-5 space-y-3 h-fit text-xs"
+          >
+            <h3 className="font-semibold text-sm">Ubah Rekening {editing.code}</h3>
+            <input required placeholder="Nama rekening" value={editing.label} onChange={(e) => setEditing({ ...editing, label: e.target.value })} className="w-full px-3 py-2 rounded-lg" style={inputStyle} />
+            {editing.kind === "BANK" && (
+              <>
+                <BankNameField value={editing.bankName} onChange={(name, bank) => setEditing({ ...editing, bankName: name, isSyariah: bank ? bank.syariah : editing.isSyariah })} />
+                <input placeholder="Nomor rekening (boleh dikosongkan dulu)" value={editing.accountNumber} onChange={(e) => setEditing({ ...editing, accountNumber: e.target.value })} className="w-full px-3 py-2 rounded-lg" style={inputStyle} />
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={editing.isSyariah} onChange={(e) => setEditing({ ...editing, isSyariah: e.target.checked })} />
+                  Bank syariah (bagi hasil = pendapatan)
+                </label>
+              </>
+            )}
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setEditing(null)} className="flex-1 py-2 rounded-lg surface-box cursor-pointer">Batal</button>
+              <button type="submit" className="flex-1 py-2 rounded-lg font-semibold cursor-pointer" style={{ backgroundColor: "var(--primary)", color: "var(--primary-fg)" }}>Simpan</button>
+            </div>
+          </form>
+        )}
+        {canManage && !editing && (
           <form onSubmit={addAccount} className="card-box rounded-xl p-5 space-y-3 h-fit text-xs">
             <h3 className="font-semibold text-sm">Tambah Rekening</h3>
             <select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })} className="w-full px-3 py-2 rounded-lg" style={inputStyle}>
@@ -200,8 +262,8 @@ export default function RekeningTab({ canManage }: { canManage: boolean }) {
             <input required placeholder="Nama rekening, mis. Rekening Operasional" value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} className="w-full px-3 py-2 rounded-lg" style={inputStyle} />
             {form.kind === "BANK" && (
               <>
-                <input required placeholder="Nama bank, mis. BSI" value={form.bankName} onChange={(e) => setForm({ ...form, bankName: e.target.value })} className="w-full px-3 py-2 rounded-lg" style={inputStyle} />
-                <input placeholder="Nomor rekening (opsional)" value={form.accountNumber} onChange={(e) => setForm({ ...form, accountNumber: e.target.value })} className="w-full px-3 py-2 rounded-lg" style={inputStyle} />
+                <BankNameField value={form.bankName} onChange={(name, bank) => setForm({ ...form, bankName: name, isSyariah: bank ? bank.syariah : form.isSyariah })} />
+                <input placeholder="Nomor rekening (boleh dikosongkan dulu)" value={form.accountNumber} onChange={(e) => setForm({ ...form, accountNumber: e.target.value })} className="w-full px-3 py-2 rounded-lg" style={inputStyle} />
                 <label className="flex items-center gap-2">
                   <input type="checkbox" checked={form.isSyariah} onChange={(e) => setForm({ ...form, isSyariah: e.target.checked })} />
                   Bank syariah (bagi hasil = pendapatan)

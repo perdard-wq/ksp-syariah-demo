@@ -5,6 +5,7 @@ import { useDocBranding } from "./DocBranding";
 import { memberPhotoUrl } from "./MemberPhoto";
 import { memberStatusInfo } from "@/lib/memberStatus";
 import { formatRupiah } from "@/lib/format";
+import { code128B } from "@/lib/code128";
 
 export interface CardMember {
   id: string;
@@ -48,7 +49,6 @@ const SAVING_LABEL: Record<string, string> = { POKOK: "Pokok", WAJIB: "Wajib", S
 const SAVING_ORDER = ["POKOK", "WAJIB", "SUKARELA"];
 const longDate = (iso: string) => new Date(iso).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString("id-ID", { day: "2-digit", month: "2-digit", year: "numeric" });
-const ymd = (iso: string) => { const d = new Date(iso); return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`; };
 const cleanName = (n: string) => n.replace(/\(.*?\)/g, "").trim();
 
 /** Garis guilloche (seperti pengaman KTP/SIM) — SVG deterministik, tanpa gambar eksternal. */
@@ -134,19 +134,15 @@ function CardFront({ m, meta, photoV, logoUrl }: { m: CardMember; meta: CardMeta
               <dt>Nama</dt><dd className="ka-strong">{cleanName(m.fullName)}</dd>
               <dt>Status</dt><dd>{statusText}</dd>
             </dl>
-            <div className="mt-auto flex items-end justify-end gap-[2mm]">
+            <div className="mt-auto flex items-end justify-end gap-[2.2mm]">
               <div className="ka-sign">
                 <div>{meta ? `${meta.city ? `${meta.city}, ` : ""}${longDate(meta.issuedAt)}` : "…"}</div>
-                <div className="ka-sign-em">Ditandatangani secara elektronik oleh</div>
                 <div className="ka-sign-role">Ketua Koperasi</div>
                 {meta?.ketuaName && <div className="ka-sign-name">{meta.ketuaName}</div>}
+                <div className="ka-sign-note">Ditandatangani elektronik · pindai QR</div>
               </div>
-              <div className="ka-hex" title={meta?.verifyUrl}>
-                <svg viewBox="0 0 100 115.5" className="absolute inset-0 w-full h-full" aria-hidden>
-                  <polygon points="50,1.5 98.5,29.4 98.5,86.1 50,114 1.5,86.1 1.5,29.4" fill="#fff" stroke="#1d4f91" strokeWidth="3" />
-                </svg>
-                {meta && <div className="ka-qr" dangerouslySetInnerHTML={{ __html: meta.qrSvg }} />}
-                <span className="ka-hex-label">TTE</span>
+              <div className="ka-qr" title={meta?.verifyUrl}>
+                {meta && <div className="w-full h-full" dangerouslySetInnerHTML={{ __html: meta.qrSvg }} />}
               </div>
             </div>
           </div>
@@ -157,52 +153,62 @@ function CardFront({ m, meta, photoV, logoUrl }: { m: CardMember; meta: CardMeta
   );
 }
 
+/** Barcode Code 128 nomor anggota (bisa dipindai pemindai kasir/HP). */
+function Barcode({ text }: { text: string }) {
+  const widths = code128B(text);
+  const total = widths.reduce((s, w) => s + w, 0);
+  let x = 0;
+  const bars: Array<{ x: number; w: number }> = [];
+  widths.forEach((w, i) => { if (i % 2 === 0) bars.push({ x, w }); x += w; });
+  return (
+    <svg viewBox={`0 0 ${total} 30`} preserveAspectRatio="none" className="w-full h-full block" role="img" aria-label={`Barcode ${text}`}>
+      {bars.map((b, i) => <rect key={i} x={b.x} y={0} width={b.w} height={30} fill="#0b1530" />)}
+    </svg>
+  );
+}
+
 function CardBack({ m, meta }: { m: CardMember; meta: CardMeta | null }) {
   const savings = SAVING_ORDER.map((t) => ({ t, v: m.savingAccounts.filter((a) => a.type === t).reduce((s, a) => s + a.balance, 0) }));
   const totalSaving = savings.reduce((s, x) => s + x.v, 0);
   const maxSaving = Math.max(1, ...savings.map((x) => x.v));
   const loans = m.loans.filter((l) => l.status === "DICAIRKAN");
   const totalDebt = loans.reduce((s, l) => s + l.remainingPrincipal, 0);
-  const mrzName = cleanName(m.fullName).toUpperCase().replace(/[^A-Z ]/g, "").trim().split(/\s+/);
-  const mrz = `KSP<${m.memberNumber.replace(/[^A-Z0-9]/gi, "").toUpperCase()}<<${[mrzName.slice(-1)[0] ?? "", ...mrzName.slice(0, -1)].join("<")}`.padEnd(40, "<").slice(0, 40);
-  const mrz2 = `${(m.employeeId || "").replace(/\D/g, "").padEnd(18, "<").slice(0, 18)}<${meta ? ymd(meta.issuedAt) : "<<<<<<<<"}<<${loans.length}<${savings.filter((s) => s.v > 0).length}`.padEnd(40, "<").slice(0, 40);
 
   return (
     <div className="ka-card ka-back">
-      <div className="ka-grid" />
+      <Guilloche color="#1d4f91" opacity={0.05} />
+      <div className="ka-stripe" />
       <svg className="absolute inset-0 w-full h-full" viewBox="0 0 856 540" aria-hidden>
-        {[["M18,60 L18,18 L60,18"], ["M796,18 L838,18 L838,60"], ["M18,480 L18,522 L60,522"], ["M796,522 L838,522 L838,480"]].map(([d], i) => (
-          <path key={i} d={d} fill="none" stroke="#22d3ee" strokeWidth="3" opacity="0.9" />
+        {["M20,118 L20,96 L42,96", "M836,118 L836,96 L814,96"].map((d) => (
+          <path key={d} d={d} fill="none" stroke="#1d4f91" strokeWidth="2.4" opacity="0.55" />
         ))}
-        <circle cx="742" cy="150" r="70" fill="none" stroke="#22d3ee" strokeWidth="1" opacity="0.25" strokeDasharray="4 6" />
-        <circle cx="742" cy="150" r="48" fill="none" stroke="#f472b6" strokeWidth="1" opacity="0.25" />
       </svg>
-      <div className="relative h-full flex flex-col ka-mono" style={{ padding: "3.4mm 4.4mm 2.6mm" }}>
+      <div className="relative h-full flex flex-col" style={{ padding: "10.2mm 4.4mm 2.6mm" }}>
         <header className="flex items-center justify-between">
           <div className="flex items-center gap-[2mm]">
             <div className="ka-chip" aria-hidden />
             <div>
               <div className="ka-back-title">DATA KEUANGAN ANGGOTA</div>
-              <div className="ka-back-sub">{m.memberNumber} · PER {meta ? shortDate(meta.issuedAt) : "—"}</div>
+              <div className="ka-back-sub ka-mono">{m.memberNumber} · PER {meta ? shortDate(meta.issuedAt) : "—"}</div>
             </div>
           </div>
           <div className="ka-pill">{loans.length ? `${loans.length} PINJAMAN AKTIF` : "TANPA PINJAMAN"}</div>
         </header>
 
-        <div className="grid grid-cols-2 gap-[3mm] mt-[2.2mm] flex-1 min-h-0">
+        <div className="grid grid-cols-2 gap-[3.4mm] mt-[1.8mm] flex-1 min-h-0">
           <section>
-            <div className="ka-sec">▸ SIMPANAN</div>
+            <div className="ka-sec">SIMPANAN</div>
             {savings.map((s) => (
               <div key={s.t} className="ka-row">
-                <div className="flex justify-between"><span className="ka-dim">{SAVING_LABEL[s.t]}</span><span>{formatRupiah(s.v)}</span></div>
+                <div className="flex justify-between"><span className="ka-dim">{SAVING_LABEL[s.t]}</span><span className="ka-mono">{formatRupiah(s.v)}</span></div>
                 <div className="ka-bar"><span style={{ width: `${(s.v / maxSaving) * 100}%` }} /></div>
               </div>
             ))}
-            <div className="ka-total flex justify-between"><span>TOTAL</span><span>{formatRupiah(totalSaving)}</span></div>
+            <div className="ka-total flex justify-between"><span>TOTAL</span><span className="ka-mono">{formatRupiah(totalSaving)}</span></div>
           </section>
           <section className="min-w-0">
-            <div className="ka-sec ka-sec-pink">▸ PINJAMAN</div>
-            {loans.length === 0 && <div className="ka-dim" style={{ fontSize: "1.9mm" }}>Tidak ada pinjaman berjalan.</div>}
+            <div className="ka-sec ka-sec-pink">PINJAMAN</div>
+            {loans.length === 0 && <div className="ka-dim" style={{ fontSize: "1.8mm" }}>Tidak ada pinjaman berjalan.</div>}
             {loans.slice(0, 2).map((l) => {
               const live = l.installments.filter((i) => i.status !== "CANCELLED");
               const paid = live.filter((i) => i.status === "PAID").length;
@@ -210,25 +216,27 @@ function CardBack({ m, meta }: { m: CardMember; meta: CardMeta | null }) {
               const next = live.find((i) => i.status !== "PAID");
               return (
                 <div key={l.id} className="ka-row">
-                  <div className="flex justify-between gap-[1.2mm]"><span className="ka-dim truncate min-w-0">{l.loanNumber}</span><span className="shrink-0">{formatRupiah(l.remainingPrincipal)}</span></div>
+                  <div className="flex justify-between gap-[1.2mm]"><span className="ka-dim truncate min-w-0 ka-mono">{l.loanNumber}</span><span className="shrink-0 ka-mono">{formatRupiah(l.remainingPrincipal)}</span></div>
                   <div className="ka-bar ka-bar-pink"><span style={{ width: `${tenor ? (paid / tenor) * 100 : 0}%` }} /></div>
-                  <div className="flex justify-between ka-dim" style={{ fontSize: "1.6mm" }}>
+                  <div className="flex justify-between ka-dim" style={{ fontSize: "1.55mm" }}>
                     <span>{l.type === "GOODS" ? "barang" : "tunai"} · angsuran {paid}/{tenor}</span>
                     <span>{next ? `${formatRupiah(next.amount)}/bln` : "lunas"}</span>
                   </div>
                 </div>
               );
             })}
-            {loans.length > 2 && <div className="ka-dim" style={{ fontSize: "1.6mm" }}>+{loans.length - 2} pinjaman lain</div>}
-            {loans.length > 0 && <div className="ka-total ka-total-pink flex justify-between"><span>SISA</span><span>{formatRupiah(totalDebt)}</span></div>}
+            {loans.length > 2 && <div className="ka-dim" style={{ fontSize: "1.55mm" }}>+{loans.length - 2} pinjaman lain</div>}
+            {loans.length > 0 && <div className="ka-total ka-total-pink flex justify-between"><span>SISA</span><span className="ka-mono">{formatRupiah(totalDebt)}</span></div>}
           </section>
         </div>
 
-        <div className="ka-note">Saldo per tanggal cetak. Saldo terkini: Portal Anggota. Kartu ini milik koperasi; bila ditemukan, mohon kembalikan.</div>
-        <div className="ka-mrz">
-          <div>{mrz}</div>
-          <div>{mrz2}</div>
-        </div>
+        <footer className="ka-foot">
+          <div className="ka-barcode">
+            <div className="ka-barcode-bars"><Barcode text={m.memberNumber} /></div>
+            <div className="ka-barcode-text ka-mono">{m.memberNumber}</div>
+          </div>
+          <div className="ka-note">Saldo per tanggal cetak; saldo terkini di Portal Anggota. Kartu ini milik koperasi, bila ditemukan mohon dikembalikan.</div>
+        </footer>
       </div>
     </div>
   );
@@ -244,12 +252,12 @@ export default function KartuAnggota({ member, photoV, onClose }: { member: Card
   useEffect(() => {
     const ctrl = new AbortController();
     fetch(`/api/members/${member.id}/card`, { signal: ctrl.signal })
-      .then(async (r) => (r.ok ? setMeta(await r.json()) : setErr((await r.json().catch(() => ({}))).error || "Gagal menerbitkan kartu")))
-      .catch(() => {});
+      .then(async (r) => (r.ok ? setMeta(await r.json()) : setErr((await r.json().catch(() => ({}))).error || "Kartu gagal diterbitkan. Coba lagi; bila berulang, hubungi Sekretaris.")))
+      .catch((e) => { if ((e as Error).name !== "AbortError") setErr("Tidak dapat terhubung ke server. Periksa jaringan kantor, lalu muat ulang halaman."); });
     if (photoV === undefined) {
       fetch(`/api/members/${member.id}/photo?check=1`, { signal: ctrl.signal })
         .then(async (r) => (r.ok ? setPhoto((await r.json()).v ?? null) : null))
-        .catch(() => {});
+        .catch(() => {}); // tanpa foto, kartu memakai siluet bawaan
     }
     return () => ctrl.abort();
   }, [member.id, photoV]);
@@ -272,7 +280,7 @@ export default function KartuAnggota({ member, photoV, onClose }: { member: Card
           <div className="text-xs" style={{ color: "var(--muted)" }}>
             Ukuran KTP (85,6 × 54 mm). Cetak pada kertas tebal, gunting, lalu lipat/laminasi bolak-balik. QR dapat dipindai untuk memeriksa keaslian & status terkini.
           </div>
-          {err && <div className="text-xs mt-1" style={{ color: "var(--danger)" }}>{err}</div>}
+          {err && <div className="text-xs mt-1" style={{ color: "var(--error)" }} role="alert">{err}</div>}
         </div>
         <div className="flex gap-2">
           <button onClick={onClose} className="px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer surface-box">← Kembali</button>

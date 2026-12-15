@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { formatDateId, formatRupiah } from "@/lib/format";
 import { rowsToMigrationItems } from "@/lib/migration-columns";
 import MemberEditModal, { type PositionOption } from "./MemberEditModal";
+import SaldoAwalModal from "./SaldoAwalModal";
 import MemberExitModal from "./MemberExitModal";
 import CashAccountSelect from "./CashAccountSelect";
 import type { AppRole } from "@/lib/auth";
@@ -63,6 +64,7 @@ export default function AnggotaSimpananTab({ userRoles }: { userRoles: AppRole[]
   const [newVoluntary, setNewVoluntary] = useState(0);
   const [positions, setPositions] = useState<PositionOption[]>([]);
   const [editing, setEditing] = useState<MemberRow | null>(null);
+  const [openingFor, setOpeningFor] = useState<MemberRow | null>(null);
   const [card, setCard] = useState<{ member: CardMember; photoV: string | null } | null>(null);
   const [exiting, setExiting] = useState<MemberRow | null>(null);
   const [statusFilter, setStatusFilter] = useState<"ANGGOTA" | "SEMUA" | StatusGroup>("ANGGOTA");
@@ -241,7 +243,7 @@ export default function AnggotaSimpananTab({ userRoles }: { userRoles: AppRole[]
       }
       setMsg({
         type: "ok",
-        text: `Import berhasil: ${data.summary.importedMembers} anggota baru, ${data.summary.updatedMembers} anggota diperbarui, ${data.summary.importedLoans} pinjaman berjalan. Jurnal saldo awal sudah dibuat.`,
+        text: `Import berhasil: ${data.summary.importedMembers} anggota baru, ${data.summary.updatedMembers} anggota diperbarui, ${data.summary.importedLoans} pinjaman berjalan. Jurnal saldo awal sudah dibuat. Akun login anggota baru dibuat di menu Akun Pengguna.`,
       });
       setImportItems([]);
       setImportFileName("");
@@ -385,6 +387,7 @@ export default function AnggotaSimpananTab({ userRoles }: { userRoles: AppRole[]
                           {active && (canManageMembers || canManageSavings) && (
                             <div className="flex justify-end gap-1">
                               <button onClick={() => setEditing(m)} className="px-1.5 py-0.5 rounded text-[11px] surface-box cursor-pointer">Ubah</button>
+                              <button onClick={() => setOpeningFor(m)} className="px-1.5 py-0.5 rounded text-[11px] surface-box cursor-pointer whitespace-nowrap" title="Tambah saldo awal simpanan">Saldo awal</button>
                               {canManageSavings && (
                                 <button
                                   onClick={() => setExiting(m)}
@@ -623,6 +626,17 @@ export default function AnggotaSimpananTab({ userRoles }: { userRoles: AppRole[]
           onClose={() => setEditing(null)}
           onSaved={async (text) => {
             setEditing(null);
+            setMsg({ type: "ok", text });
+            await loadMembers();
+          }}
+        />
+      )}
+      {openingFor && (
+        <SaldoAwalModal
+          member={openingFor}
+          onClose={() => setOpeningFor(null)}
+          onDone={async (text) => {
+            setOpeningFor(null);
             setMsg({ type: "ok", text });
             await loadMembers();
           }}

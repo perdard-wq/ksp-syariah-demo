@@ -406,76 +406,78 @@ html[data-theme="dark"] .c-blue { --c: #338ced; } html[data-theme="dark"] .c-ora
 @media (prefers-reduced-motion: reduce) { .score-fill { transition: none; } }
 
 /* ===================== Tema pilihan "Vice City" (data-palette="vice") =====================
-   Terinspirasi palet senja Miami (pink neon, teal, oranye senja, lilac, navy malam, hijau palem).
-   Warna teks/tombol memakai versi pekat agar kontras ≥ 4.5:1 (WCAG AA); neon asli hanya untuk aksen.
+   Disesuaikan dengan situs resmi rockstargames.com/VI (dicek 15-12-2026):
+   gradasi logo "VI" biru periwinkle #5F7BCC → ungu #7B4EB7 → magenta #C940BC → pink #EA5E9C → koral #E57382 → peach #D6835F;
+   aksen situs pink #F976B0, emas #FCAF17, biru langit #8CDBF3; latar malam navy-ungu #2C3868 / #301958.
+   Warna teks/tombol memakai versi pekat agar kontras ≥ 4.5:1 (WCAG AA); warna asli untuk hiasan saja.
    Dibungkus @media screen sehingga cetak/PDF tetap memakai warna cetak yang netral. */
 @media screen {
   html[data-palette="vice"]:not([data-theme="dark"]) {
-    --bg: #FFF8F0;
-    --surface: #FFF1E8;
+    --bg: #FFF7F3;
+    --surface: #FFF0EA;
     --card: #FFFFFF;
-    --border: #F0DCD2;
-    --primary: #B5177E;
+    --border: #EEDCE0;
+    --primary: #A3237F;
     --primary-fg: #FFFFFF;
-    --accent: #00756F;
-    --text: #1A1538;
-    --muted: #655A7C;
+    --accent: #3F57A6;
+    --text: #1C1838;
+    --muted: #665A7E;
     --success: #1B7349;
-    --warning: #A8480C;
+    --warning: #9A4A2E;
     --error: #C2312A;
-    --info: #00756F;
-    --sidebar: #141B4D;
+    --info: #3F57A6;
+    --sidebar: #2C3868;
     --sidebar-fg: #FFF2F8;
-    --sidebar-muted: #B9B2E6;
-    --sidebar-active: #C2187F;
-    --shadow: 0 1px 2px rgba(60, 20, 60, 0.05), 0 1px 3px rgba(60, 20, 60, 0.07);
+    --sidebar-muted: #BDB6E8;
+    --sidebar-active: #B8338F;
+    --shadow: 0 1px 2px rgba(48, 25, 88, 0.05), 0 1px 3px rgba(48, 25, 88, 0.08);
   }
   html[data-palette="vice"][data-theme="dark"] {
-    --bg: #0D1130;
-    --surface: #141A42;
-    --card: #141A42;
-    --border: #2C3170;
-    --primary: #FF5CAD;
+    --bg: #120F2B;
+    --surface: #1C1840;
+    --card: #1C1840;
+    --border: #352D66;
+    --primary: #F976B0;
     --primary-fg: #1A0B24;
-    --accent: #5CE1E6;
-    --text: #F3EEFF;
-    --muted: #ABA8D6;
+    --accent: #8CDBF3;
+    --text: #F2EEFF;
+    --muted: #ADA8D8;
     --success: #5FD39A;
-    --warning: #FFB26B;
+    --warning: #FCAF17;
     --error: #FF7E86;
-    --info: #5CE1E6;
-    --sidebar: #0A0D26;
-    --sidebar-fg: #F3EEFF;
-    --sidebar-muted: #ABA8D6;
-    --sidebar-active: #A3136F;
+    --info: #8CDBF3;
+    --sidebar: #0E0B24;
+    --sidebar-fg: #F2EEFF;
+    --sidebar-muted: #ADA8D8;
+    --sidebar-active: #9C2A7E;
     --shadow: none;
   }
-  /* Menu samping: navy malam → ungu senja, dengan garis tipis pink–oranye–teal di atas */
+  /* Menu samping: navy malam → ungu (#301958), dengan garis tipis gradasi logo VI di atas */
   html[data-palette="vice"] aside {
-    background: linear-gradient(180deg, var(--sidebar) 0%, #241A55 62%, #3A1D5C 100%) !important;
+    background: linear-gradient(180deg, var(--sidebar) 0%, #301958 60%, #4A1F62 100%) !important;
     border-top: 3px solid transparent;
-    border-image: linear-gradient(90deg, #FF2D95, #FF7A2F, #00B5AD) 1;
+    border-image: linear-gradient(90deg, #5F7BCC, #7B4EB7, #C940BC, #EA5E9C, #E57382, #D6835F) 1;
   }
   html[data-palette="vice"][data-theme="dark"] aside {
-    background: linear-gradient(180deg, #0A0D26 0%, #160F3A 65%, #24113F 100%) !important;
+    background: linear-gradient(180deg, #0E0B24 0%, #1E1046 65%, #2E1346 100%) !important;
   }
-  /* Kartu Beranda: biru → keluarga warna Vice */
-  html[data-palette="vice"] .tone-blue   { --t-strong: #D61F87; --t-ink: #B5177E; }
-  html[data-palette="vice"] .tone-sky    { --t-strong: #00A39B; --t-ink: #00756F; }
-  html[data-palette="vice"] .tone-navy   { --t-strong: #2B3480; --t-ink: #232A6B; }
-  html[data-palette="vice"] .tone-indigo { --t-strong: #8A5CE0; --t-ink: #6B3FC4; }
-  html[data-palette="vice"] .tone-cyan   { --t-strong: #F06A23; --t-ink: #A8480C; }
-  html[data-palette="vice"] .tone-steel  { --t-strong: #1F8A5B; --t-ink: #1B7349; }
+  /* Kartu Beranda: biru → keluarga warna logo VI */
+  html[data-palette="vice"] .tone-blue   { --t-strong: #C940BC; --t-ink: #962784; }
+  html[data-palette="vice"] .tone-sky    { --t-strong: #5F7BCC; --t-ink: #3F57A6; }
+  html[data-palette="vice"] .tone-navy   { --t-strong: #2C3868; --t-ink: #2C3868; }
+  html[data-palette="vice"] .tone-indigo { --t-strong: #7B4EB7; --t-ink: #6A3FA6; }
+  html[data-palette="vice"] .tone-cyan   { --t-strong: #E57382; --t-ink: #9A4A2E; }
+  html[data-palette="vice"] .tone-steel  { --t-strong: #E8A10F; --t-ink: #8A5A00; }
   html[data-palette="vice"] .beranda-hero {
-    background: linear-gradient(120deg, color-mix(in srgb, #FF7A2F 10%, var(--card)) 0%, color-mix(in srgb, #FF2D95 7%, var(--card)) 35%, var(--card) 70%);
+    background: linear-gradient(120deg, color-mix(in srgb, #E57382 11%, var(--card)) 0%, color-mix(in srgb, #C940BC 7%, var(--card)) 38%, color-mix(in srgb, #5F7BCC 5%, var(--card)) 70%, var(--card) 100%);
   }
 }
 @media screen {
-  /* Grafik Kinerja: seri 1 teal laut, seri 2 pink senja (dua warna yang mudah dibedakan) */
-  html[data-palette="vice"] .c-blue { --c: #00A39B; }
-  html[data-palette="vice"] .c-orange { --c: #D61F87; }
-  html[data-palette="vice"][data-theme="dark"] .c-blue { --c: #5CE1E6; }
-  html[data-palette="vice"][data-theme="dark"] .c-orange { --c: #FF5CAD; }
+  /* Grafik Kinerja: seri 1 biru periwinkle, seri 2 koral/peach (pasangan biru–oranye aman bagi buta warna) */
+  html[data-palette="vice"] .c-blue { --c: #4F6BC4; }
+  html[data-palette="vice"] .c-orange { --c: #D9663F; }
+  html[data-palette="vice"][data-theme="dark"] .c-blue { --c: #8CDBF3; }
+  html[data-palette="vice"][data-theme="dark"] .c-orange { --c: #FCAF17; }
 }
 
 /* ===================== Kartu Tanda Anggota (85,6 × 54 mm) ===================== */
@@ -502,39 +504,40 @@ html[data-theme="dark"] .c-blue { --c: #338ced; } html[data-theme="dark"] .c-ora
 .ka-fields dt::after { content: ":"; }
 .ka-fields dd { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 .ka-fields .ka-strong { font-weight: 800; color: #0b1530; }
-.ka-sign { text-align: center; font-size: 1.6mm; line-height: 1.25; color: #26334d; }
-.ka-sign-em { font-style: italic; }
-.ka-sign-role { font-weight: 800; font-style: italic; }
-.ka-sign-name { font-weight: 700; text-decoration: underline; }
-.ka-hex { position: relative; width: 14.2mm; height: 16.4mm; margin-bottom: 0.2mm; flex-shrink: 0; display: grid; place-items: center; }
-.ka-qr { position: relative; width: 9.8mm; height: 9.8mm; margin-top: -1.2mm; }
+.ka-sign { text-align: right; font-size: 1.6mm; line-height: 1.3; color: #3b4a66; }
+.ka-sign-role { margin-top: 0.5mm; font-weight: 700; color: #0b1530; }
+.ka-sign-name { font-weight: 800; color: #0b1530; }
+.ka-sign-note { margin-top: 0.4mm; font-size: 1.25mm; color: #6b7894; }
+.ka-qr { width: 11mm; height: 11mm; flex-shrink: 0; padding: 0.6mm; background: #fff; border-radius: 0.9mm; box-shadow: 0 0 0 0.2mm #c7d3e6; }
 .ka-qr svg { width: 100%; height: 100%; display: block; }
-.ka-hex-label { position: absolute; bottom: 1.1mm; font-size: 1.2mm; font-weight: 800; letter-spacing: 0.3mm; color: #1d4f91; }
 .ka-void { position: absolute; top: 45%; left: 50%; transform: translate(-50%, -50%) rotate(-14deg); padding: 0.8mm 3mm; border: 0.6mm solid #b42318; color: #b42318; font-weight: 900; font-size: 4.2mm; letter-spacing: 0.6mm; border-radius: 1mm; background: rgb(255 255 255 / 0.55); }
 
-.ka-back { background: radial-gradient(120% 90% at 85% 15%, #1e2a5a 0%, #0b1230 45%, #050914 100%); color: #dff7ff; }
-.ka-grid { position: absolute; inset: 0; opacity: 0.35;
-  background-image: linear-gradient(rgb(34 211 238 / 0.18) 0.12mm, transparent 0.12mm), linear-gradient(90deg, rgb(34 211 238 / 0.18) 0.12mm, transparent 0.12mm);
-  background-size: 2.6mm 2.6mm; }
+.ka-back { background: linear-gradient(135deg, #eef5ff 0%, #f7f3ff 45%, #fdf1f7 70%, #eefbf6 100%); color: #0b1530; }
+/* Pita magnetik di atas (seperti kartu bank), warna navy sama dengan pita judul depan */
+.ka-stripe { position: absolute; left: 0; right: 0; top: 2.6mm; height: 6.2mm; background: linear-gradient(90deg, #13294f, #1d4f91 55%, #13294f); }
+.ka-stripe::after { content: ""; position: absolute; left: 0; right: 0; bottom: -0.6mm; height: 0.6mm; background: linear-gradient(90deg, #1d4f91, #0e7490 55%, #be185d); }
 .ka-mono { font-family: ui-monospace, "Cascadia Mono", Consolas, "Courier New", monospace; }
-.ka-chip { width: 7.6mm; height: 5.8mm; border-radius: 1.1mm; background: linear-gradient(135deg, #f6e27a, #c9a227 55%, #f3d873);
+.ka-chip { width: 7.2mm; height: 5.4mm; flex-shrink: 0; border-radius: 1mm; background: linear-gradient(135deg, #f6e27a, #c9a227 55%, #f3d873);
   box-shadow: inset 0 0 0 0.2mm #8a6d12; position: relative; }
-.ka-chip::before { content: ""; position: absolute; inset: 1.2mm 0.9mm; border: 0.18mm solid #8a6d12; border-radius: 0.6mm; }
+.ka-chip::before { content: ""; position: absolute; inset: 1.1mm 0.9mm; border: 0.18mm solid #8a6d12; border-radius: 0.6mm; }
 .ka-chip::after { content: ""; position: absolute; left: 50%; top: 0.5mm; bottom: 0.5mm; border-left: 0.18mm solid #8a6d12; }
-.ka-back-title { font-size: 2.25mm; font-weight: 800; letter-spacing: 0.45mm; color: #67e8f9; text-shadow: 0 0 1.2mm rgb(34 211 238 / 0.7); }
-.ka-back-sub { font-size: 1.55mm; letter-spacing: 0.2mm; color: #94a3c4; }
-.ka-pill { font-size: 1.45mm; font-weight: 700; letter-spacing: 0.25mm; padding: 0.45mm 1.4mm; border-radius: 99mm; border: 0.2mm solid #f472b6; color: #fbcfe8; box-shadow: 0 0 1.2mm rgb(244 114 182 / 0.45); }
-.ka-sec { font-size: 1.7mm; font-weight: 800; letter-spacing: 0.35mm; color: #67e8f9; margin-bottom: 0.8mm; border-bottom: 0.15mm solid rgb(103 232 249 / 0.4); padding-bottom: 0.4mm; }
-.ka-sec-pink { color: #f9a8d4; border-color: rgb(249 168 212 / 0.4); }
-.ka-row { font-size: 1.85mm; margin-bottom: 0.9mm; }
-.ka-dim { color: #a5b4d4; }
-.ka-bar { height: 0.7mm; margin-top: 0.3mm; border-radius: 1mm; background: rgb(148 163 196 / 0.2); overflow: hidden; }
-.ka-bar span { display: block; height: 100%; background: linear-gradient(90deg, #0891b2, #67e8f9); box-shadow: 0 0 1mm #22d3ee; }
-.ka-bar-pink span { background: linear-gradient(90deg, #be185d, #f9a8d4); box-shadow: 0 0 1mm #f472b6; }
-.ka-total { margin-top: 0.6mm; padding-top: 0.5mm; border-top: 0.15mm dashed rgb(103 232 249 / 0.5); font-size: 1.95mm; font-weight: 800; color: #ecfeff; }
-.ka-total-pink { border-color: rgb(249 168 212 / 0.5); color: #fdf2f8; }
-.ka-note { font-size: 1.3mm; color: #8190b3; margin: 0.6mm 0 0.6mm; font-family: ui-sans-serif, system-ui, sans-serif; }
-.ka-mrz { font-size: 2mm; letter-spacing: 0.33mm; line-height: 1.15; color: #e2e8f0; background: rgb(255 255 255 / 0.06); padding: 0.5mm 1mm; border-radius: 0.6mm; white-space: nowrap; overflow: hidden; }
+.ka-back-title { font-size: 2.2mm; font-weight: 800; letter-spacing: 0.4mm; color: #1d4f91; }
+.ka-back-sub { font-size: 1.5mm; letter-spacing: 0.15mm; color: #44546f; }
+.ka-pill { font-size: 1.4mm; font-weight: 700; letter-spacing: 0.2mm; padding: 0.4mm 1.4mm; border-radius: 99mm; border: 0.2mm solid #be185d; color: #be185d; background: rgb(255 255 255 / 0.7); }
+.ka-sec { font-size: 1.65mm; font-weight: 800; letter-spacing: 0.35mm; color: #0e7490; margin-bottom: 0.7mm; border-bottom: 0.15mm solid rgb(14 116 144 / 0.35); padding-bottom: 0.3mm; }
+.ka-sec-pink { color: #be185d; border-color: rgb(190 24 93 / 0.3); }
+.ka-row { font-size: 1.8mm; margin-bottom: 0.75mm; }
+.ka-dim { color: #44546f; }
+.ka-bar { height: 0.65mm; margin-top: 0.3mm; border-radius: 1mm; background: rgb(29 79 145 / 0.12); overflow: hidden; }
+.ka-bar span { display: block; height: 100%; background: linear-gradient(90deg, #1d4f91, #0e7490); }
+.ka-bar-pink span { background: linear-gradient(90deg, #9d174d, #db2777); }
+.ka-total { margin-top: 0.5mm; padding-top: 0.4mm; border-top: 0.15mm dashed rgb(29 79 145 / 0.4); font-size: 1.9mm; font-weight: 800; color: #0b1530; }
+.ka-total-pink { border-color: rgb(190 24 93 / 0.35); }
+.ka-foot { display: flex; align-items: flex-end; gap: 2.4mm; margin-top: 0.8mm; }
+.ka-barcode { flex-shrink: 0; width: 33mm; background: #fff; padding: 0.6mm 2.6mm 0.3mm; border-radius: 0.7mm; box-shadow: 0 0 0 0.2mm #c7d3e6; }
+.ka-barcode-bars { height: 5.2mm; }
+.ka-barcode-text { text-align: center; font-size: 1.35mm; letter-spacing: 0.5mm; color: #0b1530; line-height: 1.3; }
+.ka-note { flex: 1; font-size: 1.25mm; line-height: 1.3; color: #5b6984; }
 
 @media print {
   body.printing-card .ka-sheet { display: flex !important; flex-wrap: wrap; gap: 6mm; padding: 4mm; }

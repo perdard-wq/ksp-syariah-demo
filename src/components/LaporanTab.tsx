@@ -119,6 +119,7 @@ export default function LaporanTab({ settings, userRoles }: { settings: Record<s
   const [year, setYear] = useState(new Date().getFullYear());
   const [shu, setShu] = useState<ShuReport | null>(null);
   const [shuMsg, setShuMsg] = useState<string | null>(null);
+  const [loadErr, setLoadErr] = useState<string | null>(null);
 
   const canFinalizeShu = userRoles.some((r) => ["KETUA", "BENDAHARA"].includes(r));
   const canPayShu = userRoles.some((r) => ["BENDAHARA"].includes(r));
@@ -127,10 +128,11 @@ export default function LaporanTab({ settings, userRoles }: { settings: Record<s
 
   useEffect(() => {
     const ctrl = new AbortController();
+    setLoadErr(null);
     fetch(`/api/reports/monthly?period=${period}`, { signal: ctrl.signal })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => setMonthly(d))
-      .catch(() => {});
+      .catch((e) => { if ((e as Error).name !== "AbortError") setLoadErr("Tidak dapat terhubung ke server. Periksa jaringan kantor, lalu muat ulang halaman."); });
     return () => ctrl.abort();
   }, [period]);
 
@@ -139,7 +141,8 @@ export default function LaporanTab({ settings, userRoles }: { settings: Record<s
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (d?.members?.length) setMembers(d.members);
-      });
+      })
+      .catch(() => {}); // daftar anggota hanya untuk pilihan kartu anggota; laporan lain tetap bisa dibuka
   }, []);
 
   useEffect(() => {
@@ -147,7 +150,7 @@ export default function LaporanTab({ settings, userRoles }: { settings: Record<s
     fetch(`/api/reports/shu?year=${year}`, { signal: ctrl.signal })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => setShu(d))
-      .catch(() => {});
+      .catch((e) => { if ((e as Error).name !== "AbortError") setLoadErr("Tidak dapat terhubung ke server. Periksa jaringan kantor, lalu muat ulang halaman."); });
     return () => ctrl.abort();
   }, [year]);
 
@@ -223,6 +226,9 @@ export default function LaporanTab({ settings, userRoles }: { settings: Record<s
 
   return (
     <div className="space-y-4">
+      {loadErr && (
+        <div role="alert" className="text-xs px-3 py-2 rounded-lg font-medium no-print" style={{ backgroundColor: "color-mix(in srgb, var(--error) 12%, transparent)", color: "var(--error)" }}>{loadErr}</div>
+      )}
       <div className="tab-pills no-print">
         <button onClick={() => setSubTab("monthly")} className="px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer" style={tabStyle(subTab === "monthly")}>
           Laporan Bulanan (PSAK)
@@ -428,7 +434,7 @@ export default function LaporanTab({ settings, userRoles }: { settings: Record<s
       )}
 
       {/* ============================ DAFTAR POTONGAN & KARTU PEGAWAI ============================ */}
-      {subTab === "lengkap" && <LaporanKeuanganLengkap settings={settings} />}
+      {subTab === "lengkap" && <LaporanKeuanganLengkap settings={settings} canEditCalk={userRoles.some((r) => ["BENDAHARA", "SEKRETARIS", "KETUA"].includes(r))} />}
       {subTab === "tutup" && canSeeClosing && <TutupBukuTab userRoles={userRoles} />}
       {subTab === "shuTertunda" && canSeeClosing && <ShuTertundaTab userRoles={userRoles} />}
       {subTab === "ods" && canSeeOds && <OdsTab userRoles={userRoles} />}

@@ -1,5 +1,5 @@
 import { Prisma, PrismaClient } from "@prisma/client";
-import { COA_CODES, postJournalEntry, type JournalLineInput } from "../accounting";
+import { postJournalEntry, type JournalLineInput } from "../accounting";
 import { logAudit } from "../audit";
 import type { SessionUser } from "../roles";
 import { resolveCashAccount } from "./cashAccounts";

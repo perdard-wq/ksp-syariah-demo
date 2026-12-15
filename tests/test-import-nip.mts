@@ -3,7 +3,7 @@ const APP = new URL("../src", import.meta.url).href;
 const { prisma } = await import(`${APP}/lib/prisma.ts`);
 const M = await import(`${APP}/lib/services/migration.ts`);
 let pass = 0, fail = 0;
-const check = (n: string, ok: boolean, info = "") => { console.log(`${ok ? "LULUS" : "GAGAL"}  ${n}${info ? " - " + info : ""}`); ok ? pass++ : fail++; };
+const check = (n: string, ok: boolean, info = "") => { console.log(`${ok ? "LULUS" : "GAGAL"}  ${n}${info ? " - " + info : ""}`); if (ok) pass++; else fail++; };
 async function expectError(n: string, fn: () => Promise<unknown>, contains: string) {
   try { await fn(); check(n, false, "tidak ada error"); } catch (e) { const m = (e as Error).message; check(n, m.includes(contains), m); }
 }
@@ -28,6 +28,9 @@ await prisma.$transaction(async (t: any) => {
   check("Nomor urut berulang di file tidak bentrok", !!n2 && !!n3 && n2.memberNumber !== n3.memberNumber, `${n2.memberNumber} / ${n3.memberNumber}`);
   const acc = await t.user.findUnique({ where: { username: "UJI-NIP-001" } });
   check("Akun baru: username = NIP & wajib ganti password", !!acc && acc.mustChangePassword === true);
+  // Impor data asli (tanpa password demo) tidak membuat akun login berpassword bawaan
+  await M.importOpeningBalances(t, { actor, items: [parse({ employeeId: "UJI-NIP-010", fullName: "Anggota Uji Sepuluh" })] });
+  check("Impor tanpa password demo: anggota dibuat, akun login tidak", !!(await t.member.findUnique({ where: { employeeId: "UJI-NIP-010" } })) && !(await t.user.findUnique({ where: { username: "UJI-NIP-010" } })));
   await expectError("NIP ganda dalam satu file ditolak", () => M.importOpeningBalances(t, { actor, defaultPasswordHash: "x", items: [parse({ employeeId: "UJI-NIP-009", fullName: "A Satu" }), parse({ employeeId: "UJI-NIP-009", fullName: "A Dua" })] }), "NIP duplikat");
   console.log(`\nHasil: ${pass} lulus, ${fail} gagal - rollback, DB uji tidak berubah`);
   throw new Error("__ROLLBACK__");

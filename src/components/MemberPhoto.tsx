@@ -67,7 +67,7 @@ export function MemberPhotoEditor({
     fetch(`/api/members/${memberId}/photo?check=1`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => setV(d?.v ?? null))
-      .catch(() => {});
+      .catch(() => {}); // gagal cek foto → tampil inisial nama
   }, [memberId, photoV]);
 
   async function upload(file: File | undefined) {

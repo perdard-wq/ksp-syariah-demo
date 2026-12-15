@@ -50,7 +50,7 @@ async function encrypt(src, dst, secret) {
     await pipeline(fs.createReadStream(src), cipher, fs.createWriteStream(tmp, { flags: "a" }));
     fs.appendFileSync(tmp, cipher.getAuthTag());
     fs.renameSync(tmp, dst);
-  } catch (e) {
+  } catch {
     fs.rmSync(tmp, { force: true });
     throw e;
   }
@@ -76,14 +76,14 @@ async function decrypt(src, dst, secret) {
   const input = fs.createReadStream(src, { start: HEADER, end: h.size - TAG - 1 });
   if (!dst) {
     // verify: alirkan ke "tempat sampah", gagal bila kunci salah / file diubah
-    await pipeline(input, decipher, async function* (s) { for await (const _ of s) { /* buang */ } });
+    await pipeline(input, decipher, async function* (s) { for await (const chunk of s) void chunk; /* buang */ });
     return;
   }
   const tmp = `${dst}.part`;
   try {
     await pipeline(input, decipher, fs.createWriteStream(tmp));
     fs.renameSync(tmp, dst);
-  } catch (e) {
+  } catch {
     fs.rmSync(tmp, { force: true });
     throw new Error("Gagal membuka: kunci salah atau file rusak/diubah");
   }

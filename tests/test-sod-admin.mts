@@ -6,13 +6,13 @@ const L = await import(`${APP}/lib/services/loans.ts`);
 const C = await import(`${APP}/lib/services/closing.ts`);
 const A = await import(`${APP}/lib/services/accounts.ts`);
 let pass = 0, fail = 0;
-const check = (n: string, ok: boolean, info = "") => { console.log(`${ok ? "LULUS" : "GAGAL"}  ${n}${info ? " - " + info : ""}`); ok ? pass++ : fail++; };
+const check = (n: string, ok: boolean, info = "") => { console.log(`${ok ? "LULUS" : "GAGAL"}  ${n}${info ? " - " + info : ""}`); if (ok) pass++; else fail++; };
 async function expectError(n: string, fn: () => Promise<unknown>, contains: string) {
   try { await fn(); check(n, false, "tidak ada error"); } catch (e) { const m = (e as Error).message; check(n, m.includes(contains), m); }
 }
 const asActor = (u: any) => ({ id: u.id, username: u.username, fullName: u.fullName, memberId: u.memberId, roles: u.roles.map((r: any) => r.role) });
 await prisma.$transaction(async (t: any) => {
-  let adminU = await t.user.findFirst({ where: { roles: { some: { role: "ADMIN" } } }, include: { roles: true } });
+  const adminU = await t.user.findFirst({ where: { roles: { some: { role: "ADMIN" } } }, include: { roles: true } });
   const admin = asActor(adminU);
   check("hasAnyRole: ADMIN tidak otomatis lolos peran KETUA/BENDAHARA", !R.hasAnyRole(admin, ["KETUA"]) && !R.hasAnyRole(admin, ["BENDAHARA"]));
   check("hasAnyRole: ADMIN lolos bila dicantumkan eksplisit", R.hasAnyRole(admin, ["SEKRETARIS", "ADMIN"]));

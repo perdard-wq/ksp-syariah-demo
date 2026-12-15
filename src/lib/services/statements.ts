@@ -1,6 +1,7 @@
 import { Prisma, PrismaClient } from "@prisma/client";
 import { isCashAccountCode } from "../accounting";
 import { summarizeMemberStatuses } from "../memberStatus";
+import { calkPeriodKey, type CalkNoteView } from "../calk";
 import { computeAllowance, listFixedAssets } from "./closing";
 
 type Db = Prisma.TransactionClient | PrismaClient;
@@ -276,6 +277,15 @@ export async function buildFinancialStatements(db: Db, p: { type: ReportType; ye
     reconciliations: recs.map((r) => ({ account: r.cashAccount.label, statementBalance: r.statementBalance, ledgerBalance: r.ledgerBalance, difference: r.difference, note: r.note })),
   };
 
+  // Penyesuaian narasi CALK oleh pengurus: catatan periode ini mengalahkan catatan "semua periode"
+  const periodKey = calkPeriodKey(p);
+  const noteRows = await db.calkNote.findMany({ where: { periodKey: { in: [periodKey, "*"] } } });
+  const notes: Record<string, CalkNoteView> = {};
+  for (const n of noteRows.sort((x, y) => (x.periodKey === "*" ? -1 : 1) - (y.periodKey === "*" ? -1 : 1))) {
+    notes[n.section] = { mode: n.mode === "GANTI" ? "GANTI" : "TAMBAH", text: n.text, reason: n.reason, scope: n.periodKey === "*" ? "SEMUA" : "PERIODE", updatedByName: n.updatedByName, updatedAt: n.updatedAt.toISOString() };
+  }
+  const calkWithNotes = { ...calk, periodKey, notes };
+
   // Penanda tangan (Pasal 7: laporan ditandatangani pengurus)
   const signers = await db.user.findMany({
     where: { isActive: true, roles: { some: { role: { in: ["KETUA", "BENDAHARA"] } } } },
@@ -286,7 +296,7 @@ export async function buildFinancialStatements(db: Db, p: { type: ReportType; ye
   return {
     type: p.type, title, from: from.toISOString(), to: to.toISOString(), generatedAt: new Date().toISOString(),
     entity: { name: setting("coopName"), address: setting("coopAddress"), legal: setting("coopLegalNumber") },
-    posisiKeuangan, phu, perubahanEkuitas, arusKas, danaKebajikan, calk,
+    posisiKeuangan, phu, perubahanEkuitas, arusKas, danaKebajikan, calk: calkWithNotes,
     signers: { ketua: signer("KETUA"), bendahara: signer("BENDAHARA") },
     checks: {
       balanced: posisiKeuangan.balanced,

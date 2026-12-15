@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { getSessionUser, hasAnyRole, hasOwnRole, canView } from "@/lib/auth";
+import { getSessionUser, hasOwnRole, canView } from "@/lib/auth";
 import { errorResponse } from "@/lib/api";
 import { LONG_TX } from "@/lib/services/errors";
 import { bulkCreateMemberAccounts } from "@/lib/services/accounts";

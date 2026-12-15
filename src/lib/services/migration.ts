@@ -4,9 +4,9 @@ import { z } from "zod";
 import { COA_CODES, postJournalEntry, type JournalLineInput } from "../accounting";
 import { logAudit } from "../audit";
 import { addMonths, generateInstallmentAmounts } from "../format";
-import type { SessionUser } from "../roles";
-import { badRequest } from "./errors";
-import { getKspUnit } from "./ledger";
+import { hasAnyRole, type SessionUser } from "../roles";
+import { badRequest, forbidden, notFound } from "./errors";
+import { getKspUnit, notifyRoles } from "./ledger";
 
 type Tx = Prisma.TransactionClient;
 
@@ -39,7 +39,9 @@ export { MIGRATION_TEMPLATE_COLUMNS } from "../migration-columns";
 
 export async function importOpeningBalances(
   tx: Tx,
-  p: { actor: SessionUser; items: MigrationItem[]; at?: Date; defaultPasswordHash: string }
+  // defaultPasswordHash hanya untuk data DEMO. Impor data asli tidak membuat akun login: akun + password sementara
+  // acak dibuat di menu Akun Pengguna (password bawaan yang sama untuk semua akun bisa dipakai mengambil alih akun).
+  p: { actor: SessionUser; items: MigrationItem[]; at?: Date; defaultPasswordHash?: string }
 ) {
   const at = p.at ?? new Date();
   const unit = await getKspUnit(tx);
@@ -87,7 +89,7 @@ export async function importOpeningBalances(
     }
   };
 
-  for (const [i, item] of p.items.entries()) {
+  for (const item of p.items) {
     // Dicocokkan lewat NIP; No. anggota di file tidak dipakai untuk mencocokkan (bisa berupa nomor urut).
     let member = await tx.member.findUnique({ where: { employeeId: item.employeeId }, include: { savingAccounts: true } });
     if (!member) {
@@ -114,7 +116,7 @@ export async function importOpeningBalances(
       importedMembers++;
 
       const uname = item.username || item.employeeId;
-      if (!(await tx.user.findUnique({ where: { username: uname } }))) {
+      if (p.defaultPasswordHash && !(await tx.user.findUnique({ where: { username: uname } }))) {
         await tx.user.create({
           data: {
             username: uname,
@@ -231,4 +233,82 @@ export async function importOpeningBalances(
   });
 
   return { importedMembers, updatedMembers, importedLoans };
+}
+
+export const openingBalanceSchema = z.object({
+  pokok: z.number().int().min(0).default(0),
+  wajib: z.number().int().min(0).default(0),
+  sukarela: z.number().int().min(0).default(0),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Tanggal posisi saldo tidak valid"),
+  note: z.string().trim().min(5, "Keterangan sumber saldo wajib diisi (min. 5 huruf)").max(300),
+});
+export type OpeningBalanceInput = z.infer<typeof openingBalanceSchema>;
+
+/**
+ * Tambah saldo awal simpanan satu anggota (input manual, pelengkap impor Excel).
+ * Nominal DITAMBAHKAN ke saldo yang ada (bukan menimpa). Jurnal: D 3301 Ekuitas Saldo Awal / K simpanan.
+ * Kontrol: hanya Sekretaris/Bendahara; tidak boleh untuk rekening sendiri; anggota harus aktif;
+ * tanggal tidak boleh di masa depan atau di periode yang sudah tutup buku (dicek postJournalEntry);
+ * Ketua & Pengawas diberi notifikasi, tercatat di audit trail.
+ */
+export async function addOpeningBalance(tx: Tx, p: { actor: SessionUser; memberId: string } & OpeningBalanceInput) {
+  if (!hasAnyRole(p.actor, ["SEKRETARIS", "BENDAHARA"])) throw forbidden("Hanya Sekretaris/Bendahara yang dapat menambah saldo awal");
+  if (p.actor.memberId === p.memberId) throw forbidden("Konflik kepentingan: saldo awal rekening sendiri harus diinput pengurus lain");
+  const amounts = { POKOK: p.pokok, WAJIB: p.wajib, SUKARELA: p.sukarela } as const;
+  const total = p.pokok + p.wajib + p.sukarela;
+  if (total <= 0) throw badRequest("Isi minimal satu nominal saldo awal");
+  const at = new Date(`${p.date}T12:00:00`);
+  if (at.getTime() > Date.now() + 12 * 3600_000) throw badRequest("Tanggal posisi saldo tidak boleh di masa depan");
+
+  const member = await tx.member.findUnique({ where: { id: p.memberId }, include: { savingAccounts: true } });
+  if (!member) throw notFound("Anggota tidak ditemukan");
+  if (member.status !== "ACTIVE") throw badRequest("Saldo awal hanya untuk anggota aktif");
+
+  const unit = await getKspUnit(tx);
+  const savingCoa = { POKOK: COA_CODES.SIMPANAN_POKOK, WAJIB: COA_CODES.SIMPANAN_WAJIB, SUKARELA: COA_CODES.SIMPANAN_SUKARELA };
+  const lines: JournalLineInput[] = [{ accountCode: COA_CODES.EKUITAS_SALDO_AWAL, debit: total }];
+  for (const type of ["POKOK", "WAJIB", "SUKARELA"] as const) {
+    const amount = amounts[type];
+    if (!amount) continue;
+    const acc = member.savingAccounts.find((a) => a.type === type) ?? (await tx.savingAccount.create({ data: { memberId: member.id, type } }));
+    await tx.savingAccount.update({ where: { id: acc.id }, data: { balance: { increment: amount } } });
+    await tx.savingTransaction.create({
+      data: {
+        savingAccountId: acc.id,
+        direction: "OPENING_BALANCE",
+        amount,
+        description: `Saldo awal (input manual): ${p.note.trim()}`.slice(0, 300),
+        referenceNo: "SALDO-AWAL",
+        recordedById: p.actor.id,
+        occurredAt: at,
+      },
+    });
+    lines.push({ accountCode: savingCoa[type], credit: amount });
+  }
+
+  await postJournalEntry(tx, {
+    businessUnitId: unit.id,
+    date: at,
+    description: `Saldo awal simpanan ${member.memberNumber} (input manual)`,
+    referenceType: "OPENING_BALANCE",
+    referenceId: member.id,
+    createdById: p.actor.id,
+    lines,
+  });
+  await logAudit(tx, {
+    userId: p.actor.id,
+    role: p.actor.roles.join(","),
+    action: "ADD_OPENING_BALANCE",
+    entityType: "Member",
+    entityId: member.id,
+    details: { memberNumber: member.memberNumber, pokok: p.pokok, wajib: p.wajib, sukarela: p.sukarela, date: p.date, note: p.note.trim() },
+  });
+  await notifyRoles(
+    tx,
+    ["KETUA", "PENGAWAS"],
+    `Saldo awal ditambahkan: ${member.memberNumber}`,
+    `Saldo awal simpanan Rp ${total.toLocaleString("id-ID")} per ${p.date} diinput manual. Keterangan: ${p.note.trim()}`.slice(0, 500),
+    p.actor.id
+  );
+  return { memberNumber: member.memberNumber, total };
 }

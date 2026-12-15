@@ -5,7 +5,7 @@ const { requestPayoff, transitionLoan } = await import(`${APP}/lib/services/loan
 const { generatePayroll } = await import(`${APP}/lib/services/payroll.ts`);
 
 let pass = 0, fail = 0;
-const check = (n: string, ok: boolean, info = "") => { console.log(`${ok ? "LULUS" : "GAGAL"}  ${n}${info ? " â€” " + info : ""}`); ok ? pass++ : fail++; };
+const check = (n: string, ok: boolean, info = "") => { console.log(`${ok ? "LULUS" : "GAGAL"}  ${n}${info ? " â€” " + info : ""}`); if (ok) pass++; else fail++; };
 async function expectError(n: string, fn: () => Promise<unknown>, contains: string) {
   try { await fn(); check(n, false, "tidak ada error"); } catch (e) { const m = (e as Error).message; check(n, m.includes(contains), m); }
 }

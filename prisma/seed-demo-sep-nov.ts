@@ -1,5 +1,6 @@
 /**
- * Demo 10 transaksi September – November 2026.
+ * Demo transaksi Juli – November 2026 (saldo awal 30 Juni 2026, lalu Jul–Agu, lalu 10 skenario Sep–Nov).
+ * Transaksi Desember & tutup buku Jul–Nov ada di seed-demo-extra.ts.
  * Semua skenario dijalankan melalui service yang SAMA dengan yang dipakai API
  * (src/lib/services/*), sehingga validasi, jurnal, notifikasi & audit identik
  * dengan pemakaian nyata lewat aplikasi.
@@ -60,10 +61,12 @@ async function resetTransactions() {
     prisma.savingAccount.updateMany({ data: { balance: 0 } }),
   ]);
   // Hapus anggota demo skenario 1 agar bisa dibuat ulang
-  const demo = await prisma.member.findUnique({ where: { memberNumber: "ANG-008" } });
-  if (demo) {
-    await prisma.user.deleteMany({ where: { memberId: demo.id } });
-    await prisma.member.delete({ where: { id: demo.id } });
+  for (const no of ["ANG-008", "ANG-016"]) {
+    const demo = await prisma.member.findUnique({ where: { memberNumber: no } });
+    if (demo) {
+      await prisma.user.deleteMany({ where: { memberId: demo.id } });
+      await prisma.member.delete({ where: { id: demo.id } });
+    }
   }
 }
 
@@ -90,10 +93,10 @@ async function main() {
   const tx = <T,>(fn: (t: Prisma.TransactionClient) => Promise<T>) => prisma.$transaction(fn, LONG_TX);
 
   // -------------------------------------------------------------------------
-  // [0] Saldo awal per 31 Agustus 2026 (bukan bagian dari 10 skenario):
+  // [0] Saldo awal per 30 Juni 2026 (bukan bagian dari 10 skenario):
   //     migrasi saldo simpanan 7 anggota lama + saldo kas awal di bank.
   // -------------------------------------------------------------------------
-  step(0, "Saldo awal 31 Agustus 2026: migrasi simpanan 7 anggota + kas awal");
+  step(0, "Saldo awal 30 Juni 2026: migrasi simpanan 7 anggota + kas awal");
   const sukarelaAwal: Record<string, number> = {
     "ANG-001": 1000000, "ANG-002": 750000, "ANG-003": 500000, "ANG-004": 500000,
     "ANG-005": 250000, "ANG-006": 300000, "ANG-007": 500000,
@@ -103,7 +106,7 @@ async function main() {
   await tx((t) =>
     importOpeningBalances(t, {
       actor: bendahara,
-      at: d("2026-08-31T16:00:00"),
+      at: d("2026-06-30T16:00:00"),
       defaultPasswordHash,
       items: oldMembers.map((m) => ({
         memberNumber: m.memberNumber,
@@ -130,10 +133,67 @@ async function main() {
       direction: "IN",
       category: "SALDO_AWAL",
       amount: 50000000,
-      description: "Saldo kas & rekening bank koperasi per 31 Agustus 2026",
-      at: d("2026-08-31T16:30:00"),
+      description: "Saldo kas & rekening bank koperasi per 30 Juni 2026",
+      at: d("2026-06-30T16:30:00"),
     })
   );
+
+  // -------------------------------------------------------------------------
+  // [Jul–Agu] Transaksi rutin & beragam sebelum 10 skenario September
+  // -------------------------------------------------------------------------
+  step("J1", "01-07-2026 Anggota baru Wahyu Saputra (ASN) + setoran pokok & wajib");
+  const wahyu = await tx((t) =>
+    createMember(t, {
+      actor: sekretaris, memberNumber: "ANG-016", employeeId: "19900301", fullName: "Wahyu Saputra", department: "Pelayanan",
+      phone: "08123456016", username: "wahyu", passwordHash: defaultPasswordHash, joinDate: d("2026-07-01T09:00:00"),
+      employmentType: "ASN", positionCode: "AT", monthlyVoluntarySaving: 50000,
+    })
+  );
+  await tx(async (t) => {
+    await recordSavingTransaction(t, { actor: bendahara, memberId: wahyu.id, type: "POKOK", direction: "DEPOSIT", amount: 50000, description: "Setoran Simpanan Pokok anggota baru", at: d("2026-07-01T10:00:00") });
+    await recordSavingTransaction(t, { actor: bendahara, memberId: wahyu.id, type: "WAJIB", direction: "DEPOSIT", amount: 125000, description: "Setoran Simpanan Wajib bulan pertama", at: d("2026-07-01T10:05:00") });
+  });
+
+  step("J2", "03-07-2026 Setoran sukarela Budi Rp 500.000; 20-07 beban ATK Rp 350.000");
+  await tx(async (t) => {
+    await recordSavingTransaction(t, { actor: bendahara, memberId: await memberId("ANG-001"), type: "SUKARELA", direction: "DEPOSIT", amount: 500000, description: "Setoran Simpanan Sukarela tunai", at: d("2026-07-03T10:00:00") });
+    await recordCashTransaction(t, { actor: bendahara, direction: "OUT", category: "OPERASIONAL", amount: 350000, description: "ATK, map arsip & cetak buku anggota", at: d("2026-07-20T11:00:00") });
+  });
+
+  step("J3", "03–07 Agu 2026 Pinjaman Wahyu Rp 6.000.000 / 6 bln (dilunasi dipercepat Desember)");
+  const wahyuUser = await actor("wahyu");
+  const julLoan = await tx((t) => applyLoan(t, { actor: wahyuUser, type: "CASH", amount: 6000000, tenorMonths: 6, notes: "Perbaikan kendaraan dinas pribadi", at: d("2026-08-03T09:00:00") }));
+  await tx((t) => transitionLoan(t, { actor: verifikatur, loanId: julLoan.id, action: "VERIFY", incomeConfirmed: true, verificationNote: "Formulir disahkan Subkoordinator Keuangan kantor", at: d("2026-08-04T10:00:00") }));
+  await tx((t) => transitionLoan(t, { actor: rina, loanId: julLoan.id, action: "APPROVE", at: d("2026-08-05T13:00:00") }));
+  await tx((t) => transitionLoan(t, { actor: bendahara, loanId: julLoan.id, action: "DISBURSE", transferRef: "TRF-DEMO-0807", at: d("2026-08-07T10:00:00") }));
+
+  for (const [period, gen, post] of [["2026-07", "2026-07-21T09:00:00", "2026-07-25T10:00:00"], ["2026-08", "2026-08-21T09:00:00", "2026-08-25T10:00:00"]] as const) {
+    step("J4", `Payroll ${period}`);
+    await tx((t) => generatePayroll(t, { actor: bendahara, period, at: d(gen) }));
+    const r = await tx((t) => postPayroll(t, { actor: bendahara, period, at: d(post) }));
+    console.log(`    Total potongan ${rp(r.totalAmount)} dari ${r.items.length} anggota`);
+  }
+
+  step("J5", "05-08-2026 Pembelian printer & lemari arsip Rp 4.800.000 (aset tetap, 48 bln)");
+  await tx((t) => recordCashTransaction(t, { actor: bendahara, direction: "OUT", category: "ASET_TETAP_BELI", amount: 4800000, description: "Printer multifungsi & lemari arsip koperasi", at: d("2026-08-05T10:00:00"), usefulLifeMonths: 48, residualValue: 0 }));
+
+  step("J6", "11–14 Agu 2026 Pengajuan Siti Rp 15.000.000 DITOLAK Ketua (sisa penghasilan tidak mencukupi)");
+  const ditolak = await tx((t) => applyLoan(t, { actor: siti, type: "CASH", amount: 15000000, tenorMonths: 12, notes: "Renovasi dapur", at: d("2026-08-11T09:00:00") }));
+  await tx((t) => transitionLoan(t, { actor: ketua, loanId: ditolak.id, action: "REJECT", rejectionReason: "Sisa penghasilan setelah cicilan tidak mencukupi; silakan ajukan nominal lebih kecil", at: d("2026-08-14T10:00:00") }));
+
+  step("J7", "12-08 Penarikan sukarela Hendra Rp 200.000; 17-08 infaq HUT RI Rp 600.000 (dana sosial)");
+  await tx(async (t) => {
+    await recordSavingTransaction(t, { actor: bendahara, memberId: await memberId("ANG-005"), type: "SUKARELA", direction: "WITHDRAW", amount: 200000, description: "Penarikan Simpanan Sukarela", at: d("2026-08-12T10:00:00") });
+    await recordCashTransaction(t, { actor: bendahara, direction: "IN", category: "DANA_SOSIAL_MASUK", amount: 600000, description: "Infaq anggota peringatan HUT RI", at: d("2026-08-17T10:00:00") });
+  });
+
+  for (const [m, label] of [["07", "Juli"], ["08", "Agustus"]] as const) {
+    step("J8", `31-${m}-2026 Bagi hasil & admin bank ${label}`);
+    await tx(async (t) => {
+      await recordCashTransaction(t, { actor: bendahara, direction: "IN", category: "BAGI_HASIL_BANK", amount: m === "07" ? 70000 : 78000, description: `Bagi hasil rekening koperasi ${label} 2026`, at: d(`2026-${m}-31T16:00:00`) });
+      await recordCashTransaction(t, { actor: bendahara, direction: "OUT", category: "ADMIN_BANK", amount: 15000, description: `Biaya administrasi rekening ${label} 2026`, at: d(`2026-${m}-31T16:05:00`) });
+    });
+  }
 
   // -------------------------------------------------------------------------
   // [1] Sept: Pendaftaran anggota baru + Simpanan Pokok & Wajib awal
@@ -185,6 +245,15 @@ async function main() {
   // -------------------------------------------------------------------------
   step(4, "25-09-2026 Beban operasional & ATK Rp 275.000 (5101)");
   await tx((t) => recordCashTransaction(t, { actor: bendahara, direction: "OUT", category: "OPERASIONAL", amount: 275000, description: "Pembelian ATK, materai & cetak formulir pengajuan", at: d("2026-09-25T13:00:00") }));
+
+  step("4b", "25-09-2026 Payroll 2026-09; 30-09 bagi hasil & admin bank September");
+  await tx((t) => generatePayroll(t, { actor: bendahara, period: "2026-09", at: d("2026-09-21T09:00:00") }));
+  const sepP = await tx((t) => postPayroll(t, { actor: bendahara, period: "2026-09", at: d("2026-09-25T15:30:00") }));
+  console.log(`    Total potongan ${rp(sepP.totalAmount)} dari ${sepP.items.length} anggota`);
+  await tx(async (t) => {
+    await recordCashTransaction(t, { actor: bendahara, direction: "IN", category: "BAGI_HASIL_BANK", amount: 81000, description: "Bagi hasil rekening koperasi September 2026", at: d("2026-09-30T16:00:00") });
+    await recordCashTransaction(t, { actor: bendahara, direction: "OUT", category: "ADMIN_BANK", amount: 15000, description: "Biaya administrasi rekening September 2026", at: d("2026-09-30T16:05:00") });
+  });
 
   // -------------------------------------------------------------------------
   // [5] Okt: Pembiayaan Murabahah (Barang) — margin tangguhan 2102
@@ -257,7 +326,7 @@ async function main() {
   const shu = await computeShu(prisma, 2026);
   console.log(`    SHU bersih 2026 (simulasi): ${rp(shu.netShu)}; dibagi ke ${shu.distribution.filter((x) => x.totalShare > 0).length} anggota`);
 
-  console.log("\nDemo 10 transaksi (Sep – Nov 2026) selesai.");
+  console.log("\nDemo transaksi Jul – Nov 2026 selesai.");
 }
 
 main()

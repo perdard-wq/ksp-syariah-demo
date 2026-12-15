@@ -7,7 +7,7 @@ const D = await import(`${APP}/lib/services/delegations.ts`);
 const K = await import(`${APP}/lib/services/kinerja.ts`);
 const P = await import(`${APP}/lib/kinerjaParams.ts`);
 let pass = 0, fail = 0;
-const check = (n: string, ok: boolean, info = "") => { console.log(`${ok ? "LULUS" : "GAGAL"}  ${n}${info ? " - " + info : ""}`); ok ? pass++ : fail++; };
+const check = (n: string, ok: boolean, info = "") => { console.log(`${ok ? "LULUS" : "GAGAL"}  ${n}${info ? " - " + info : ""}`); if (ok) pass++; else fail++; };
 async function expectError(n: string, fn: () => Promise<unknown>, contains: string) {
   try { await fn(); check(n, false, "tidak ada error"); } catch (e) { const m = (e as Error).message; check(n, m.includes(contains), m.slice(0, 110)); }
 }
@@ -25,7 +25,7 @@ try {
     const pengawasU = await t.user.findFirst({ where: { roles: { some: { role: "PENGAWAS" } } }, include: { roles: true } });
     const adminU = await t.user.findFirst({ where: { roles: { some: { role: "ADMIN" } } }, include: { roles: true } });
     check("Data uji: pengurus tersedia", !!(ketuaU && verU && benU && sekU), [ketuaU, verU, benU, sekU].map((u) => u?.roles.map((r: any) => r.role).join("+")).join(" | "));
-    const ketua = asActor(ketuaU), ver = asActor(verU), ben = asActor(benU), sek = asActor(sekU);
+    const ketua = asActor(ketuaU), ben = asActor(benU), sek = asActor(sekU);
 
     // --- Pembuatan kuasa ---
     const g = await D.createDelegation(t, { actor: ketua, mode: "GRANT", role: "KETUA", counterpartId: verU.id, startDate: d0, endDate: addD(6), reason: "Dinas luar kota" });

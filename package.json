@@ -1,6 +1,6 @@
 {
   "name": "proyek-ai-pertama",
-  "version": "1.20.0",
+  "version": "1.23.0",
   "releaseDate": "15-12-2026",
   "description": "",
   "main": "index.js",
@@ -9,9 +9,11 @@
   },
   "scripts": {
     "dev": "next dev",
+    "dev:demo": "node scripts/dev-demo.mjs",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.tests.json",
+    "lint": "eslint . --max-warnings 0",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
@@ -20,7 +22,8 @@
     "backup": "bash scripts/backup-db.sh",
     "rilis": "node scripts/rilis.mjs",
     "test": "node tests/run-all.mjs",
-    "test:security": "node scripts/security-selftest.mjs"
+    "test:security": "node scripts/security-selftest.mjs",
+    "test:e2e": "playwright test"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
@@ -42,6 +45,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@eslint/eslintrc": "^3.3.7",
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^26.6.7",
@@ -49,6 +54,8 @@
     "@types/react": "^19.3.1",
     "@types/react-dom": "^19.3.0",
     "embedded-postgres": "^19.0.0-beta.20",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^15.5.29",
     "postcss": "^8.5.33",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.15",

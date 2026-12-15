@@ -622,3 +622,19 @@ model ApprovalDelegation {
   @@index([toUserId, status])
   @@index([fromUserId, status])
 }
+
+// Penyesuaian narasi CALK oleh pengurus (bila isi otomatis berbeda dengan kondisi riil).
+// periodKey: kunci periode laporan (mis. TAHUN-2026, BULAN-2026-11) atau "*" untuk semua periode.
+model CalkNote {
+  id            String   @id @default(cuid())
+  periodKey     String
+  section       String   // a..i sesuai sub-bagian CALK, j = penjelasan lain
+  mode          String   // GANTI (narasi pengganti) | TAMBAH (penjelasan tambahan di bawah isi otomatis)
+  text          String
+  reason        String
+  updatedById   String?
+  updatedByName String?
+  updatedAt     DateTime @updatedAt
+
+  @@unique([periodKey, section])
+}

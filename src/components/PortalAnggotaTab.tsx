@@ -103,10 +103,12 @@ export default function PortalAnggotaTab({
   memberId,
   settings,
   memberName,
+  onOpen,
 }: {
   memberId: string | null;
   settings: Record<string, string>;
   memberName?: string;
+  onOpen?: (tabId: string) => void;
 }) {
   const { fotoUrl } = useDocBranding();
   const [elig, setElig] = useState<Eligibility | null>(null);
@@ -317,6 +319,15 @@ export default function PortalAnggotaTab({
         <MemberPhotoEditor memberId={memberId} name={memberName ?? ""} canEdit size={60}
           title={<div className="text-sm font-semibold">Assalamu&apos;alaikum{memberName ? `, ${memberName}` : ""}</div>} />
         <div className="flex flex-wrap gap-2">
+          {onOpen && (
+            <button
+              onClick={() => onOpen("sukarela")}
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer surface-box"
+              title="Ajukan perubahan atau penghentian potongan simpanan sukarela ke Bendahara"
+            >
+              Ubah Simpanan Sukarela
+            </button>
+          )}
           <button
             onClick={() => openStatement(true)}
             className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer surface-box"

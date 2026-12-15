@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { formatRupiah, formatDateId } from "@/lib/format";
 import KopSurat, { TandaTangan } from "./KopSurat";
+import CalkPart from "./CalkPart";
+import type { CalkNoteView, CalkSection } from "@/lib/calk";
 
 type Row = { code: string; name: string; balance: number };
 interface Report {
@@ -48,6 +50,8 @@ interface Report {
     relatedParties: Array<{ name: string; memberNumber: string; position: string; loanOutstanding: number; savings: number }>;
     events: string[];
     reconciliations: Array<{ account: string; statementBalance: number; ledgerBalance: number; difference: number; note: string | null }>;
+    periodKey: string;
+    notes: Partial<Record<CalkSection, CalkNoteView>>;
   };
   checks: { balanced: boolean; cashFlowMatches: boolean; equityMatches: boolean };
   schedule: Array<{ type: string; label: string; periodYear: number; due: string }>;
@@ -86,7 +90,8 @@ function Section({ no, title, children }: { no: number; title: string; children:
 }
 
 /** Laporan keuangan lengkap koperasi (Permenkop UKM 2/2024 berbasis SAK EP + penyajian syariah). */
-export default function LaporanKeuanganLengkap({ settings }: { settings: Record<string, string> }) {
+export default function LaporanKeuanganLengkap({ settings, canEditCalk = false }: { settings: Record<string, string>; canEditCalk?: boolean }) {
+  const [reloadKey, setReloadKey] = useState(0);
   const now = new Date();
   const [type, setType] = useState("BULAN");
   const [year, setYear] = useState(now.getFullYear());
@@ -101,10 +106,10 @@ export default function LaporanKeuanganLengkap({ settings }: { settings: Record<
     const ctrl = new AbortController();
     setErr(null);
     fetch(`/api/reports/financial?${qs}`, { signal: ctrl.signal })
-      .then(async (res) => (res.ok ? setR(await res.json()) : setErr((await res.json()).error || "Gagal memuat")))
-      .catch(() => {});
+      .then(async (res) => (res.ok ? setR(await res.json()) : setErr((await res.json().catch(() => ({}))).error || "Laporan gagal disusun. Coba muat ulang; bila berulang, hubungi Bendahara/Admin.")))
+      .catch((e) => { if ((e as Error).name !== "AbortError") setErr("Tidak dapat terhubung ke server. Periksa jaringan kantor, lalu muat ulang halaman."); });
     return () => ctrl.abort();
-  }, [qs]);
+  }, [qs, reloadKey]);
 
   const pk = r?.posisiKeuangan;
   return (
@@ -303,26 +308,21 @@ export default function LaporanKeuanganLengkap({ settings }: { settings: Record<
 
           <Section no={6} title="Catatan atas Laporan Keuangan">
             <div className="space-y-3">
-              <div>
-                <div className="font-medium">a. Umum</div>
+              <CalkPart section="a" note={r.calk.notes.a} periodKey={r.calk.periodKey} canEdit={canEditCalk} onSaved={() => setReloadKey((k) => k + 1)} autoText={[`${r.calk.general.name} — ${r.calk.general.legal}. ${r.calk.general.address}. Kategori Usaha Koperasi: KUK ${r.calk.general.kuk}. Anggota: ${r.calk.general.membersText}.`].join("\n")}>
                 <p>{r.calk.general.name} — {r.calk.general.legal}. {r.calk.general.address}. Kategori Usaha Koperasi: KUK {r.calk.general.kuk}. Anggota: {r.calk.general.membersText}.</p>
-              </div>
-              <div>
-                <div className="font-medium">b. Dasar penyusunan</div>
+              </CalkPart>
+              <CalkPart section="b" note={r.calk.notes.b} periodKey={r.calk.periodKey} canEdit={canEditCalk} onSaved={() => setReloadKey((k) => k + 1)} autoText={r.calk.basis.join("\n")}>
                 {r.calk.basis.map((x) => <p key={x}>{x}</p>)}
-              </div>
-              <div>
-                <div className="font-medium">c. Kebijakan akuntansi signifikan</div>
+              </CalkPart>
+              <CalkPart section="c" note={r.calk.notes.c} periodKey={r.calk.periodKey} canEdit={canEditCalk} onSaved={() => setReloadKey((k) => k + 1)} autoText={r.calk.policies.join("\n")}>
                 <ul className="list-disc pl-5 space-y-0.5">{r.calk.policies.map((x) => <li key={x}>{x}</li>)}</ul>
-              </div>
-              <div>
-                <div className="font-medium">d. Kas dan setara kas</div>
+              </CalkPart>
+              <CalkPart section="d" note={r.calk.notes.d} periodKey={r.calk.periodKey} canEdit={canEditCalk} onSaved={() => setReloadKey((k) => k + 1)}>
                 {r.calk.cashAccounts.map((c) => (
-                  <Line key={c.code} label={`${c.label} — ${c.kind === "BANK" ? `${c.bankName}${c.accountNumber ? ` ${c.accountNumber}` : ""} (${c.isSyariah ? "syariah" : "konvensional"})` : "tunai"}`} value={c.balance} indent />
+                  <Line key={c.code} label={`${c.label} — ${c.kind === "BANK" ? `${c.bankName ?? "Bank"}${c.accountNumber ? ` ${c.accountNumber}` : ""} (${c.isSyariah ? "syariah" : "konvensional"})` : "tunai"}`} value={c.balance} indent />
                 ))}
-              </div>
-              <div>
-                <div className="font-medium">e. Piutang pinjaman menurut kolektibilitas</div>
+              </CalkPart>
+              <CalkPart section="e" note={r.calk.notes.e} periodKey={r.calk.periodKey} canEdit={canEditCalk} onSaved={() => setReloadKey((k) => k + 1)}>
                 <table className="w-full">
                   <thead><tr style={{ color: "var(--muted)" }}><th className="text-left font-medium">Kolektibilitas</th><th className="text-right font-medium">Tarif</th><th className="text-right font-medium">Jumlah</th><th className="text-right font-medium">Sisa pinjaman</th><th className="text-right font-medium">Penyisihan</th></tr></thead>
                   <tbody>
@@ -335,32 +335,29 @@ export default function LaporanKeuanganLengkap({ settings }: { settings: Record<
                   Penyisihan dibutuhkan {formatRupiah(r.calk.allowance.required)}; tercatat {formatRupiah(r.calk.allowance.booked)}.
                   {r.calk.allowance.required !== r.calk.allowance.booked && " Jalankan Proses Akhir Bulan di menu Tutup Buku."}
                 </p>
-              </div>
-              <div>
-                <div className="font-medium">f. Aset tetap</div>
+              </CalkPart>
+              <CalkPart section="f" note={r.calk.notes.f} periodKey={r.calk.periodKey} canEdit={canEditCalk} onSaved={() => setReloadKey((k) => k + 1)}>
                 {r.calk.fixedAssets.length === 0 ? <p style={{ color: "var(--muted)" }}>Tidak ada.</p> : r.calk.fixedAssets.map((a) => (
                   <Line key={a.id} label={`${a.name} (perolehan ${formatDateId(a.acquiredAt)}, ${formatRupiah(a.cost)}, akum. penyusutan ${formatRupiah(a.accumulated)})`} value={a.bookValue} indent />
                 ))}
-              </div>
-              <div>
-                <div className="font-medium">g. Pihak berelasi (pengurus &amp; pengawas)</div>
+              </CalkPart>
+              <CalkPart section="g" note={r.calk.notes.g} periodKey={r.calk.periodKey} canEdit={canEditCalk} onSaved={() => setReloadKey((k) => k + 1)}>
                 {r.calk.relatedParties.length === 0 ? <p style={{ color: "var(--muted)" }}>Tidak ada akun pengurus/pengawas yang terhubung ke data anggota.</p> : (
                   <table className="w-full">
                     <thead><tr style={{ color: "var(--muted)" }}><th className="text-left font-medium">Nama</th><th className="text-left font-medium">Jabatan</th><th className="text-right font-medium">Sisa pinjaman</th><th className="text-right font-medium">Simpanan</th></tr></thead>
                     <tbody>{r.calk.relatedParties.map((p) => <tr key={p.memberNumber}><td>{p.name}</td><td>{p.position}</td><td className="text-right tabular-nums">{formatRupiah(p.loanOutstanding)}</td><td className="text-right tabular-nums">{formatRupiah(p.savings)}</td></tr>)}</tbody>
                   </table>
                 )}
-              </div>
-              <div>
-                <div className="font-medium">h. Peristiwa penting</div>
+              </CalkPart>
+              <CalkPart section="h" note={r.calk.notes.h} periodKey={r.calk.periodKey} canEdit={canEditCalk} onSaved={() => setReloadKey((k) => k + 1)} autoText={r.calk.events.join("\n")}>
                 {r.calk.events.length === 0 ? <p style={{ color: "var(--muted)" }}>Tidak ada.</p> : <ul className="list-disc pl-5">{r.calk.events.map((e) => <li key={e}>{e}</li>)}</ul>}
-              </div>
-              <div>
-                <div className="font-medium">i. Rekonsiliasi bank akhir periode</div>
+              </CalkPart>
+              <CalkPart section="i" note={r.calk.notes.i} periodKey={r.calk.periodKey} canEdit={canEditCalk} onSaved={() => setReloadKey((k) => k + 1)}>
                 {r.calk.reconciliations.length === 0 ? <p style={{ color: "var(--warning)" }}>Belum ada rekonsiliasi untuk bulan akhir periode ini.</p> : r.calk.reconciliations.map((x) => (
                   <Line key={x.account} label={`${x.account}: koran ${formatRupiah(x.statementBalance)}, buku ${formatRupiah(x.ledgerBalance)}${x.note ? ` — ${x.note}` : ""}`} value={x.difference === 0 ? "cocok" : `selisih ${formatRupiah(x.difference)}`} indent />
                 ))}
-              </div>
+              </CalkPart>
+              <CalkPart section="j" note={r.calk.notes.j} periodKey={r.calk.periodKey} canEdit={canEditCalk} onSaved={() => setReloadKey((k) => k + 1)} />
             </div>
           </Section>
           <TandaTangan leftRole="Bendahara" rightRole="Ketua" />

@@ -3,8 +3,12 @@
  *  - 6 anggota baru Sep–Nov 2026 + setoran simpanan pokok/wajib
  *  - pinjaman dengan berbagai status: menunggak (kolektibilitas), cair via kuasa, terverifikasi, baru diajukan
  *  - riwayat kuasa persetujuan: berakhir, dicabut, aktif, dan permohonan menunggu
- *  - keputusan & penyampaian laporan ODS Mandiri, tutup buku Sep–Okt
+ *  - keputusan & penyampaian laporan ODS Mandiri
+ *  - transaksi Desember 2026 (s.d. 14-12): pelunasan dipercepat, pinjaman kantor lunas, formulir sukarela,
+ *    saldo awal manual, mutasi antar rekening, pendapatan/beban lain, draf payroll Desember
+ *  - tutup buku Juli–November 2026
  *  - target tahunan & parameter kinerja 2026
+ *  - rekening bank dummy bank BUMN (nomor rekening kosong)
  * Semua lewat service yang sama dengan API (validasi, jurnal, audit identik). Seluruh nama/angka FIKTIF.
  *
  *   npx tsx prisma/seed-demo-extra.ts
@@ -14,7 +18,12 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "../src/lib/prisma";
 import type { AppRole, DelegatedRole, SessionUser } from "../src/lib/roles";
 import { LONG_TX } from "../src/lib/services/errors";
-import { recordSavingTransaction } from "../src/lib/services/ledger";
+import { recordCashTransaction, recordSavingTransaction } from "../src/lib/services/ledger";
+import { addOpeningBalance } from "../src/lib/services/migration";
+import { createVoluntaryRequest, reviewVoluntaryRequest } from "../src/lib/services/voluntary";
+import { transitionOfficeLoan } from "../src/lib/services/officeLoans";
+import { generatePayroll } from "../src/lib/services/payroll";
+import sharp from "sharp";
 import { applyLoan, transitionLoan } from "../src/lib/services/loans";
 import { createMember, updateMember } from "../src/lib/services/members";
 import { processExit } from "../src/lib/services/exit";
@@ -22,6 +31,7 @@ import { actOnDelegation, createDelegation } from "../src/lib/services/delegatio
 import { recordOdsDecision, recordOdsSubmission } from "../src/lib/services/ods";
 import { lockPeriod, runMonthEnd } from "../src/lib/services/closing";
 import { KINERJA_PARAM_KEY, mergeParams } from "../src/lib/kinerjaParams";
+import { seedDemoBankAccounts } from "./seed-demo-banks";
 
 const d = (iso: string) => new Date(iso);
 const tx = <T>(fn: (t: Prisma.TransactionClient) => Promise<T>) => prisma.$transaction(fn, LONG_TX);
@@ -42,6 +52,12 @@ async function safe(label: string, fn: () => Promise<unknown>) {
   } catch (e) {
     console.log(`  ✗ ${label}: ${(e as Error).message}`);
   }
+}
+/** Tanda tangan dummy (garis lengkung) sebagai PNG data URL, untuk formulir sukarela. */
+async function demoSignature() {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="420" height="160"><rect width="100%" height="100%" fill="white"/><path d="M20 110 C60 20 90 150 130 70 S200 30 230 110 S320 140 400 50" stroke="#1d2b5c" stroke-width="4" fill="none"/><path d="M60 130 L360 128" stroke="#1d2b5c" stroke-width="2"/></svg>`;
+  const png = await sharp(Buffer.from(svg)).png().toBuffer();
+  return `data:image/png;base64,${png.toString("base64")}`;
 }
 const memberIdOf = async (no: string) => (await prisma.member.findUniqueOrThrow({ where: { memberNumber: no } })).id;
 
@@ -135,12 +151,6 @@ async function main() {
     tx(async (t) => updateMember(t, { actor: sekretaris, memberId: await memberIdOf("ANG-010"), contractEndDate: d("2027-01-31T23:59:59"), plannedExitReason: "PINDAH" }))
   );
 
-  console.log("\n[H] Tutup buku September & Oktober 2026");
-  for (const period of ["2026-09", "2026-10"]) {
-    await safe(`akhir bulan ${period}`, () => tx((t) => runMonthEnd(t, { actor: bendahara, period })));
-    await safe(`kunci ${period}`, () => tx((t) => lockPeriod(t, { actor: bendahara, period, note: "Tutup buku bulanan (demo)" })));
-  }
-
   console.log("\n[I] Target & parameter kinerja 2026");
   const params = mergeParams({ targets: { "2026": { shu: 180000, penyaluran: 35000000, pendapatan: 1300000, anggotaBaru: 7, totalAset: 60000000, danaAnggota: 25000000 } } });
   await prisma.cooperativeSetting.upsert({
@@ -149,6 +159,56 @@ async function main() {
     create: { key: KINERJA_PARAM_KEY, value: JSON.stringify(params), label: "Parameter & target kinerja", description: "Diatur lewat menu Kinerja Koperasi", category: "INTERNAL", valueType: "TEXT" },
   });
   console.log("  ✓ target 2026 tersimpan");
+
+  console.log("\n[J] Rekening bank dummy (bank BUMN, nomor rekening kosong)");
+  console.log(`  ✓ ${await seedDemoBankAccounts(prisma as never)} rekening + nama bank rekening utama`);
+
+  console.log("\n[K] Transaksi Desember 2026 (s.d. 14-12)");
+  const sign = await demoSignature();
+  await safe("02-12 mutasi Rp 5.000.000 rekening utama → BRI (penerimaan potongan gaji)", () =>
+    tx((t) => recordCashTransaction(t, { actor: bendahara, direction: "OUT", category: "MUTASI_ANTAR_REKENING", amount: 5000000, targetCashAccountCode: "1102", description: "Pemindahan dana ke rekening penerimaan potongan gaji", at: d("2026-12-02T10:00:00") }))
+  );
+  await safe("03-12 pinjaman kantor Bagian Umum dilunasi (sisa Rp 3.000.000)", async () => {
+    const ol = await prisma.officeLoan.findFirstOrThrow({ where: { officeUnit: "Bagian Umum", status: "DICAIRKAN" } });
+    await tx((t) => transitionOfficeLoan(t, { actor: bendahara, id: ol.id, action: "PAY", amount: ol.remainingAmount, note: "Pelunasan setelah anggaran rapat cair", at: d("2026-12-03T14:00:00") }));
+  });
+  await safe("03–04 Des formulir sukarela Wahyu Rp 100.000/bln mulai Jan 2027 (disetujui)", async () => {
+    const r = await tx(async (t) => createVoluntaryRequest(t, { actor: await actor("wahyu"), requestType: "SET", monthlyAmount: 100000, effectivePeriod: "2027-01", signature: sign, agree: true, at: d("2026-12-03T09:00:00") }));
+    await tx((t) => reviewVoluntaryRequest(t, { actor: bendahara, id: r.id, action: "APPROVE", signature: sign, at: d("2026-12-04T10:00:00") }));
+  });
+  await safe("07-12 formulir sukarela Siti Rp 150.000/bln mulai Jan 2027 (menunggu Bendahara)", async () =>
+    tx(async (t) => createVoluntaryRequest(t, { actor: await actor("siti"), requestType: "SET", monthlyAmount: 150000, effectivePeriod: "2027-01", signature: sign, agree: true, at: d("2026-12-07T09:00:00") }))
+  );
+  await safe("09-12 saldo awal pindahan Nurul Aini (wajib Rp 600.000, sukarela Rp 250.000)", async () =>
+    tx(async (t) => addOpeningBalance(t, { actor: sekretaris, memberId: await memberIdOf("ANG-014"), pokok: 0, wajib: 600000, sukarela: 250000, date: "2026-12-09", note: "Saldo pindahan dari koperasi kantor asal (surat keterangan)" }))
+  );
+  await safe("10-12 pelunasan dipercepat pinjaman Wahyu", async () => {
+    const loan = await prisma.loan.findFirstOrThrow({ where: { member: { memberNumber: "ANG-016" }, status: "DICAIRKAN" } });
+    await tx((t) => transitionLoan(t, { actor: bendahara, loanId: loan.id, action: "EARLY_PAYOFF", paymentMethod: "TRANSFER", transferRef: "TRF-DEMO-1210", at: d("2026-12-10T10:00:00") }));
+  });
+  await safe("10-12 santunan duka Rp 500.000 (dana sosial); 11-12 pendapatan lain Rp 150.000 & konsumsi rapat Rp 120.000", () =>
+    tx(async (t) => {
+      await recordCashTransaction(t, { actor: bendahara, direction: "OUT", category: "DANA_SOSIAL_KELUAR", amount: 500000, description: "Santunan duka keluarga anggota", at: d("2026-12-10T14:00:00") });
+      await recordCashTransaction(t, { actor: bendahara, direction: "IN", category: "PENDAPATAN_LAIN", amount: 150000, description: "Sewa tenda & kursi koperasi untuk acara kantor", at: d("2026-12-11T10:00:00") });
+      await recordCashTransaction(t, { actor: bendahara, direction: "OUT", category: "BEBAN_LAIN", amount: 120000, description: "Konsumsi rapat pengurus Desember", at: d("2026-12-11T13:00:00") });
+    })
+  );
+  await safe("12-12 setoran sukarela Andi Rp 300.000", async () =>
+    tx(async (t) => recordSavingTransaction(t, { actor: bendahara, memberId: await memberIdOf("ANG-009"), type: "SUKARELA", direction: "DEPOSIT", amount: 300000, description: "Setoran Simpanan Sukarela via transfer", at: d("2026-12-12T10:00:00") }))
+  );
+  await safe("14-12 draf payroll Desember 2026 (belum diposting)", () => tx((t) => generatePayroll(t, { actor: bendahara, period: "2026-12", at: d("2026-12-14T09:00:00") })));
+
+  console.log("\n[H] Tutup buku Juli – November 2026");
+  await safe("30-11 bagi hasil & admin bank November", () =>
+    tx(async (t) => {
+      await recordCashTransaction(t, { actor: bendahara, direction: "IN", category: "BAGI_HASIL_BANK", amount: 92000, description: "Bagi hasil rekening koperasi November 2026", at: d("2026-11-30T16:00:00") });
+      await recordCashTransaction(t, { actor: bendahara, direction: "OUT", category: "ADMIN_BANK", amount: 15000, description: "Biaya administrasi rekening November 2026", at: d("2026-11-30T16:05:00") });
+    })
+  );
+  for (const period of ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11"]) {
+    await safe(`akhir bulan ${period}`, () => tx((t) => runMonthEnd(t, { actor: bendahara, period })));
+    await safe(`kunci ${period}`, () => tx((t) => lockPeriod(t, { actor: bendahara, period, note: "Tutup buku bulanan (demo)" })));
+  }
   console.log("\nData dummy tambahan selesai.");
 }
 

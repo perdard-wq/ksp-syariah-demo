@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { getSessionUser, hasAnyRole, hashPassword } from "@/lib/auth";
+import { getSessionUser, hasAnyRole } from "@/lib/auth";
 import { errorResponse } from "@/lib/api";
 import { LONG_TX } from "@/lib/services/errors";
 import { importOpeningBalances, migrationItemSchema } from "@/lib/services/migration";
@@ -28,9 +28,8 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const defaultPasswordHash = await hashPassword("ksp12345");
     const summary = await prisma.$transaction(
-      (tx) => importOpeningBalances(tx, { actor: user, items: parsed.data.items, defaultPasswordHash }),
+      (tx) => importOpeningBalances(tx, { actor: user, items: parsed.data.items }),
       LONG_TX
     );
     return NextResponse.json({ summary }, { status: 201 });

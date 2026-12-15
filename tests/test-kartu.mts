@@ -2,7 +2,7 @@
 const APP = new URL("../src", import.meta.url).href;
 const K = await import(`${APP}/lib/memberCard.ts`);
 let pass = 0, fail = 0;
-const check = (n: string, ok: boolean, info = "") => { console.log(`${ok ? "LULUS" : "GAGAL"}  ${n}${info ? " - " + info : ""}`); ok ? pass++ : fail++; };
+const check = (n: string, ok: boolean, info = "") => { console.log(`${ok ? "LULUS" : "GAGAL"}  ${n}${info ? " - " + info : ""}`); if (ok) pass++; else fail++; };
 
 const id = "cmuji0000kartu0001abcdef";
 const issued = new Date(2026, 11, 15, 10, 30);

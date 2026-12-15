@@ -7,7 +7,7 @@ const M = await import(`${APP}/lib/services/members.ts`);
 const ST = await import(`${APP}/lib/services/statements.ts`);
 const LG = await import(`${APP}/lib/services/ledger.ts`);
 let pass = 0, fail = 0;
-const check = (n: string, ok: boolean, info = "") => { console.log(`${ok ? "LULUS" : "GAGAL"}  ${n}${info ? " - " + info : ""}`); ok ? pass++ : fail++; };
+const check = (n: string, ok: boolean, info = "") => { console.log(`${ok ? "LULUS" : "GAGAL"}  ${n}${info ? " - " + info : ""}`); if (ok) pass++; else fail++; };
 async function expectError(n: string, fn: () => Promise<unknown>, contains: string) {
   try { await fn(); check(n, false, "tidak ada error"); } catch (e) { const m = (e as Error).message; check(n, m.includes(contains), m.slice(0, 110)); }
 }

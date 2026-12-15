@@ -41,17 +41,26 @@ export function appendStatementSheets(wb: XLSX.WorkBook, r: Statements) {
     ["Penggunaan dana kebajikan", ""], ...dk.uses.map((x) => [`   ${x.label}`, -x.amount]), ["Saldo akhir dana kebajikan", dk.closing],
   ]), "Dana_Kebajikan");
   const c = r.calk;
+  // Penyesuaian pengurus: GANTI menimpa isi otomatis, TAMBAH ditambahkan di bawahnya
+  const note = (sec: keyof typeof c.notes) => c.notes[sec];
+  const part = (sec: keyof typeof c.notes, auto: (string | number)[][]): (string | number)[][] => {
+    const n = note(sec);
+    if (!n) return auto;
+    const lines = n.text.split(/\n+/).map((x) => x.trim()).filter(Boolean).map((x) => [x]);
+    return n.mode === "GANTI" ? lines : [...auto, ...lines.map(([x]) => [`Penjelasan: ${x}`])];
+  };
   XLSX.utils.book_append_sheet(wb, toSheet("CATATAN ATAS LAPORAN KEUANGAN", [
-    ["1. Umum"], [`Nama: ${c.general.name}`], [`Alamat: ${c.general.address}`], [`Badan hukum: ${c.general.legal}`], [`Kategori Usaha Koperasi: KUK ${c.general.kuk}`], [],
-    ["2. Dasar penyusunan"], ...c.basis.map((x) => [x]), [],
-    ["3. Kebijakan akuntansi signifikan"], ...c.policies.map((x) => [`- ${x}`]), [],
-    ["4. Kas dan setara kas", "Bank", "No. Rekening", "Syariah", "Saldo"], ...c.cashAccounts.map((x) => [x.label, x.bankName ?? "Tunai", x.accountNumber ?? "-", x.isSyariah ? "Ya" : "Tidak", x.balance]), [],
-    ["5. Piutang menurut kolektibilitas", "Tarif %", "Jumlah", "Sisa pinjaman", "Penyisihan"], ...c.allowance.summary.map((x) => [x.label, x.rate, x.count, x.outstanding, x.allowance]),
-    ["Penyisihan dibutuhkan / tercatat", "", "", c.allowance.required, c.allowance.booked], [],
-    ["6. Aset tetap", "Tgl perolehan", "Harga perolehan", "Akumulasi penyusutan", "Nilai buku"], ...c.fixedAssets.map((x) => [x.name, new Date(x.acquiredAt).toLocaleDateString("id-ID"), x.cost, x.accumulated, x.bookValue]), [],
-    ["7. Pihak berelasi (pengurus & pengawas)", "Jabatan", "No. Anggota", "Sisa pinjaman", "Simpanan"], ...c.relatedParties.map((x) => [x.name, x.position, x.memberNumber, x.loanOutstanding, x.savings]), [],
-    ["8. Peristiwa penting"], ...(c.events.length ? c.events.map((x) => [x]) : [["Tidak ada."]]), [],
-    ["9. Rekonsiliasi bank akhir periode", "Saldo rekening koran", "Saldo buku", "Selisih", "Catatan"], ...c.reconciliations.map((x) => [x.account, x.statementBalance, x.ledgerBalance, x.difference, x.note ?? ""]),
+    ["1. Umum"], ...part("a", [[`Nama: ${c.general.name}`], [`Alamat: ${c.general.address}`], [`Badan hukum: ${c.general.legal}`], [`Kategori Usaha Koperasi: KUK ${c.general.kuk}`], [`Anggota: ${c.general.membersText}`]]), [],
+    ["2. Dasar penyusunan"], ...part("b", c.basis.map((x) => [x])), [],
+    ["3. Kebijakan akuntansi signifikan"], ...part("c", c.policies.map((x) => [`- ${x}`])), [],
+    ["4. Kas dan setara kas", "Bank", "No. Rekening", "Syariah", "Saldo"], ...part("d", c.cashAccounts.map((x) => [x.label, x.bankName ?? "Tunai", x.accountNumber ?? "-", x.isSyariah ? "Ya" : "Tidak", x.balance])), [],
+    ["5. Piutang menurut kolektibilitas", "Tarif %", "Jumlah", "Sisa pinjaman", "Penyisihan"], ...part("e", [...c.allowance.summary.map((x) => [x.label, x.rate, x.count, x.outstanding, x.allowance]),
+    ["Penyisihan dibutuhkan / tercatat", "", "", c.allowance.required, c.allowance.booked]]), [],
+    ["6. Aset tetap", "Tgl perolehan", "Harga perolehan", "Akumulasi penyusutan", "Nilai buku"], ...part("f", c.fixedAssets.map((x) => [x.name, new Date(x.acquiredAt).toLocaleDateString("id-ID"), x.cost, x.accumulated, x.bookValue])), [],
+    ["7. Pihak berelasi (pengurus & pengawas)", "Jabatan", "No. Anggota", "Sisa pinjaman", "Simpanan"], ...part("g", c.relatedParties.map((x) => [x.name, x.position, x.memberNumber, x.loanOutstanding, x.savings])), [],
+    ["8. Peristiwa penting"], ...part("h", c.events.length ? c.events.map((x) => [x]) : [["Tidak ada."]]), [],
+    ["9. Rekonsiliasi bank akhir periode", "Saldo rekening koran", "Saldo buku", "Selisih", "Catatan"], ...part("i", c.reconciliations.map((x) => [x.account, x.statementBalance, x.ledgerBalance, x.difference, x.note ?? ""])),
+    ...(note("j") ? [[], ["10. Penjelasan lain"], ...part("j", [])] : []),
     [], [], ["Disusun oleh Pengurus"], [`Ketua: ${r.signers.ketua}`, "", `Bendahara: ${r.signers.bendahara}`],
   ]), "CALK");
 }

@@ -108,13 +108,6 @@ export default function PayrollKasTab({ userRoles }: { userRoles: AppRole[] }) {
 
   const isBendahara = userRoles.includes("BENDAHARA");
 
-  async function loadPayroll(p = period) {
-    const res = await fetch(`/api/payroll?period=${p}`);
-    if (res.ok) {
-      const data = await res.json();
-      setBatch(data.batch || null);
-    }
-  }
 
   async function loadCash() {
     const res = await fetch("/api/cash-transactions");
@@ -125,8 +118,13 @@ export default function PayrollKasTab({ userRoles }: { userRoles: AppRole[] }) {
   }
 
   useEffect(() => {
-    loadPayroll();
+    let alive = true;
+    fetch(`/api/payroll?period=${period}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (alive && d) setBatch(d.batch || null); })
+      .catch(() => { if (alive) setMsg({ type: "err", text: "Tidak dapat terhubung ke server. Periksa jaringan kantor, lalu muat ulang halaman." }); });
     loadCash();
+    return () => { alive = false; };
   }, [period]);
 
   async function generateBatch() {

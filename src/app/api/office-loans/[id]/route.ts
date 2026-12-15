@@ -11,6 +11,7 @@ const schema = z.object({
   note: z.string().max(300).optional(),
   rejectionReason: z.string().max(300).optional(),
   transferRef: z.string().max(100).optional(),
+  cashAccountCode: z.string().max(20).optional(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 });
 

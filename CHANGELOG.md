@@ -21,6 +21,41 @@ Cara mencatat perubahan berikutnya: tulis di bagian **Belum dirilis**, lalu jala
 
 ---
 
+## v1.23.0 — 15-12-2026 · Data demo Jul–Des & uji E2E Playwright
+### Fitur baru
+- **Uji end-to-end (E2E) otomatis**: browser Edge memakai aplikasi seperti pengguna sungguhan untuk setiap peran: pengunjung, anggota, Sekretaris, Bendahara, Verifikatur, Ketua, Wakil Ketua, Pengawas, Admin. Skenarionya mencakup siklus pinjaman tunai, formulir sukarela bertanda tangan, pinjaman kantor sampai Surat Keterangan Lunas, kas & payroll, serta pembatasan hak akses. Berjalan di database uji terpisah; jalankan dengan `npm run test:e2e`.
+- **Data demo Juli–Desember 2026** dengan transaksi beragam: payroll Juli–November, pinjaman ditolak & dilunasi dipercepat, pembelian aset tetap, penarikan sukarela, dana sosial, mutasi antar rekening, pinjaman kantor lunas, formulir sukarela, saldo awal pindahan, draf payroll Desember, dan tutup buku Juli–November.
+### Perbaikan
+- Form **Pinjaman Kantor**: nominal bulat (mis. Rp 2.500.000) sebelumnya ditolak browser tanpa pesan yang jelas karena aturan kelipatan yang salah; kini nominal kelipatan Rp 1.000 diterima.
+
+
+## v1.22.1 — 15-12-2026 · Quality gate: ESLint, keamanan akun impor, pesan gagal koneksi
+### Perbaikan
+- **Keamanan akun**: impor Excel anggota tidak lagi membuat akun login dengan password bawaan yang sama untuk semua orang (bisa dipakai orang lain yang tahu NIP untuk mengambil alih akun). Akun login dibuat lewat menu **Akun Pengguna** dengan password sementara acak.
+- Bila koneksi ke server terputus, Laporan Keuangan, Laporan Bulanan/SHU, Kartu Anggota, dan Payroll kini menampilkan pesan "Tidak dapat terhubung ke server…" alih-alih diam/tertahan.
+- Pesan error di Kartu Anggota kini berwarna merah (sebelumnya memakai warna yang tidak terdefinisi).
+- Pemeriksaan mutu: pemeriksa kode (ESLint) dipasang dan bersih, pemeriksaan tipe kini juga mencakup berkas uji; perapian kecil (import tak terpakai, dependensi efek tampilan).
+
+
+## v1.22.0 — 15-12-2026 · Pilihan bank BUMN & rekening dummy
+### Fitur baru
+- **Pilihan nama bank** saat menambah/mengubah rekening (Payroll & Buku Kas → Rekening & Rekonsiliasi Bank): bank BUMN didahulukan (BRI, Mandiri, BNI, BTN), lalu bank syariah dan bank lain, atau ketik sendiri. Status syariah/konvensional terisi otomatis sesuai bank. Nomor rekening boleh dikosongkan dulu. Ubah data rekening kini memakai form, bukan kotak isian berurutan.
+- **Data demo**: rekening utama memakai nama BSI, ditambah tiga rekening contoh di BRI, Mandiri, dan BNI dengan nomor rekening kosong.
+
+
+## v1.21.0 — 15-12-2026 · Saldo awal manual, penyesuaian CALK, pelunasan pinjaman kantor, kartu & tema
+### Fitur baru
+- **Tambah Saldo Awal** per anggota (Anggota & Simpanan → tombol **Saldo awal**): untuk simpanan pokok/wajib/sukarela yang sudah ada sebelum aplikasi dipakai. Nominal ditambahkan ke saldo sekarang, wajib diberi tanggal posisi dan keterangan sumber data, tidak bisa untuk rekening sendiri, dan Ketua serta Pengawas mendapat notifikasi.
+- **Penyesuaian CALK** (Laporan → Laporan Keuangan Lengkap, bagian 6): Bendahara, Sekretaris, atau Ketua dapat mengganti narasi bagian umum, dasar penyusunan, kebijakan akuntansi, dan peristiwa penting, atau menambah penjelasan di bawah bagian yang berisi angka bila ada perbedaan dengan kondisi riil. Ada bagian baru "Penjelasan lain". Berlaku untuk periode itu saja atau semua periode, wajib disertai alasan, tercatat di Audit Trail, ikut terbawa ke ekspor Excel, dan bisa dikembalikan ke isi otomatis. Angka tetap dari pembukuan.
+- **Penatausahaan pelunasan pinjaman kantor**: saringan Diajukan/Berjalan/Lewat jatuh tempo/Lunas beserta jumlahnya, ringkasan pelunasan tahun berjalan, pilihan rekening penerima pembayaran, dan **Surat Keterangan Lunas** yang bisa dicetak dari kartu pinjaman berstatus lunas.
+- Menu **Ubah Simpanan Sukarela** (sebelumnya "Formulir Sukarela") dan tombol pintasnya di Portal Anggota, supaya anggota mudah mengajukan perubahan potongan sukarela ke Bendahara.
+- Perintah `npm run dev:demo` untuk mencoba aplikasi di laptop dengan data contoh dan tombol akun demo; data asli tidak dipakai. Kembali ke data asli dengan `npm run dev`.
+### Perbaikan
+- **Kartu Tanda Anggota** dirapikan: kotak segi enam di tanda tangan dihapus (QR polos, blok tanda tangan ringkas); sisi belakang kini selaras dengan sisi depan (latar terang, garis pengaman, warna sama) dengan pita magnetik di atas dan **barcode nomor anggota** di bawah, menggantikan baris kode mesin.
+- **Tema Vice City** disesuaikan dengan warna resmi situs GTA VI (gradasi logo biru periwinkle–ungu–magenta–pink–koral–peach, aksen pink, emas, dan biru langit, latar malam navy-ungu); kontras teks tetap memenuhi standar keterbacaan. Grafik memakai pasangan biru–koral (terang) dan biru langit–emas (gelap) yang aman bagi buta warna.
+- Rekening bank tanpa nama bank tidak lagi tertulis "null" di CALK bagian kas.
+
+
 ## v1.20.0 — 15-12-2026 · Kartu Tanda Anggota + QR verifikasi
 ### Fitur baru
 - **Kartu Tanda Anggota** ukuran KTP (85,6 × 54 mm), siap cetak bolak-balik: sisi depan berisi logo & nama koperasi, foto, NIP, nomor anggota, nama, status keanggotaan, kota & tanggal, serta QR tanda tangan elektronik Ketua Koperasi dengan latar pengaman bergaris seperti KTP/SIM; sisi belakang bergaya sci-fi berisi saldo simpanan, pinjaman berjalan, dan baris kode mesin.

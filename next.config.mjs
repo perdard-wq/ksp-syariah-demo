@@ -37,6 +37,8 @@ const nextConfig = {
   // Nomor versi aplikasi (lihat CHANGELOG.md) ditampilkan di bawah menu samping
   env: { NEXT_PUBLIC_APP_VERSION: pkg.version, NEXT_PUBLIC_APP_RELEASE: pkg.releaseDate || "" },
   ...(basePath ? { basePath } : {}),
+  // Folder hasil build; uji E2E memakai .next-e2e agar tidak bentrok dengan server dev
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   output: "standalone",
   poweredByHeader: false,
   // Sembunyikan lencana "N" mode pengembangan (menutupi kartu pengguna di sidebar)

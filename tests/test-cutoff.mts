@@ -3,7 +3,7 @@ const APP = new URL("../src", import.meta.url).href;
 const { prisma } = await import(`${APP}/lib/prisma.ts`);
 const S = await import(`${APP}/lib/services/statements.ts`);
 let pass = 0, fail = 0;
-const check = (n: string, ok: boolean, info = "") => { console.log(`${ok ? "LULUS" : "GAGAL"}  ${n}${info ? " - " + info : ""}`); ok ? pass++ : fail++; };
+const check = (n: string, ok: boolean, info = "") => { console.log(`${ok ? "LULUS" : "GAGAL"}  ${n}${info ? " - " + info : ""}`); if (ok) pass++; else fail++; };
 try {
   const m = await S.buildFinancialStatements(prisma, { type: "BULAN", year: 2026, month: 11 });
   const c = await S.buildFinancialStatements(prisma, { type: "TANGGAL", year: 2026, from: "2026-11-01", to: "2026-11-30" });

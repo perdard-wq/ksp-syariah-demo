@@ -120,7 +120,7 @@ export default function AppShell({ user, initialSettings, needsPrivacyAck = fals
   const navItems: NavItem[] = [
     ...(user.memberId ? [{ id: "anggota", label: "Portal Anggota", desc: "Simpanan, pinjaman, dan pengajuan pinjaman Anda", icon: UserRound, section: A }] : []),
     ...(user.memberId || hasRole(["BENDAHARA", "SEKRETARIS"])
-      ? [{ id: "sukarela", label: "Formulir Sukarela", desc: "Pernyataan potongan simpanan sukarela bertanda tangan", icon: FileSignature, section: A }]
+      ? [{ id: "sukarela", label: "Ubah Simpanan Sukarela", desc: "Ajukan mulai, ubah, atau hentikan potongan sukarela; disetujui Bendahara", icon: FileSignature, section: A }]
       : []),
     ...(isPengurus ? [{ id: "workflow", label: "Workflow Pinjaman", desc: "Verifikasi, persetujuan, pencairan, dan angsuran pinjaman anggota", icon: ClipboardCheck, section: P }] : []),
     ...(isPengurus || isPengawas ? [{ id: "kuasa", label: "Kuasa Persetujuan", desc: "Limpahkan kewenangan approval saat pejabat berhalangan (maks. 30 hari)", icon: FileSignature, section: P }] : []),
@@ -152,17 +152,20 @@ export default function AppShell({ user, initialSettings, needsPrivacyAck = fals
     if (document.documentElement.getAttribute("data-palette") === "vice") setPalette("vice");
     try {
       setCollapsed(localStorage.getItem("ksp-sidebar") === "collapsed");
-    } catch {}
+    } catch {
+      // localStorage bisa diblokir (mode privat): pengaturan tampilan cukup tidak diingat
+    }
     if (user.memberId) {
       fetch(`/api/members/${user.memberId}/photo?check=1`, { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => d?.v && setMyPhotoV(d.v))
-        .catch(() => {});
+        .catch(() => {}); // foto hanya hiasan; tanpa foto tampil inisial nama
     }
     fetch("/api/notifications")
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => d?.notifications && setNotifs(d.notifications));
-  }, []);
+      .then((d) => d?.notifications && setNotifs(d.notifications))
+      .catch(() => {}); // notifikasi dimuat ulang saat panel dibuka; gagal di sini tidak menghalangi kerja
+  }, [user.memberId]);
 
   useEffect(() => {
     if (!openPanel) return;
@@ -193,7 +196,9 @@ export default function AppShell({ user, initialSettings, needsPrivacyAck = fals
     setCollapsed(next);
     try {
       localStorage.setItem("ksp-sidebar", next ? "collapsed" : "open");
-    } catch {}
+    } catch {
+      // localStorage bisa diblokir (mode privat): pengaturan tampilan cukup tidak diingat
+    }
   }
 
   function toggleTheme() {
@@ -202,7 +207,9 @@ export default function AppShell({ user, initialSettings, needsPrivacyAck = fals
     document.documentElement.setAttribute("data-theme", next);
     try {
       localStorage.setItem("ksp-theme", next);
-    } catch {}
+    } catch {
+      // localStorage bisa diblokir (mode privat): pengaturan tampilan cukup tidak diingat
+    }
   }
 
   /** Tema warna pilihan per pengguna (tersimpan di browser): biru-putih (bawaan) atau Vice City. */
@@ -213,7 +220,9 @@ export default function AppShell({ user, initialSettings, needsPrivacyAck = fals
     else document.documentElement.removeAttribute("data-palette");
     try {
       localStorage.setItem("ksp-palette", next);
-    } catch {}
+    } catch {
+      // localStorage bisa diblokir (mode privat): pengaturan tampilan cukup tidak diingat
+    }
   }
 
   async function toggleNotifs() {
@@ -505,7 +514,7 @@ export default function AppShell({ user, initialSettings, needsPrivacyAck = fals
           )}
           {activeTab === "kuasa" && <KuasaTab userRoles={user.roles} readOnly={reviewer} />}
           {activeTab === "beranda" && <BerandaTab user={user} items={moduleItems} coopName={settings.coopName || "KSP Syariah"} onOpen={go} />}
-          {activeTab === "anggota" && <PortalAnggotaTab memberId={user.memberId} settings={settings} memberName={user.fullName} />}
+          {activeTab === "anggota" && <PortalAnggotaTab memberId={user.memberId} settings={settings} memberName={user.fullName} onOpen={go} />}
           {activeTab === "sukarela" && <FormulirSukarelaTab user={user} settings={settings} />}
           {activeTab === "workflow" && <WorkflowPengurusTab userRoles={user.roles} userMemberId={user.memberId} settings={settings} />}
           {activeTab === "kantor" && <PinjamanKantorTab userRoles={user.roles} userId={user.id} settings={settings} />}
